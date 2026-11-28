@@ -4,7 +4,7 @@ Engine-specific context planning belongs to backend plugins. The manager keeps p
 
 Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
 
-Version 0.7.0 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Version 0.7.1 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 

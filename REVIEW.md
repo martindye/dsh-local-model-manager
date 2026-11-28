@@ -2,6 +2,8 @@
 
 Prepared on 28 November 2026. Status: tested locally; not activated, published or pushed.
 
+The isolated manager package is version 0.7.1, with matching release notes. The public registry listed 0.7.0 as its latest release when the version was prepared. No backend version change is needed.
+
 ## Fault and change
 
 The deployed image middleware appended description notes and `image/offload` events after the compaction engine had captured its input. It then generated a full summary that the engine discarded because the session surface had changed. In the inspected live session, 11 of 24 compaction attempts failed this way.

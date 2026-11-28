@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 2026-11-28
+## 0.7.1 — 2026-11-28
 
 Prepare automatic image descriptions without mutating a compaction snapshot. Commit descriptions and exact image releases through the existing summary-recovery seam, then replay and re-price before generating the summary. Process eligible image batches within one transaction, preserving recent-image retention, cancellation, protected output budgets and unrelated-history stability checks.
 
