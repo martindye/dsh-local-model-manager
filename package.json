@@ -1,0 +1,8 @@
+{
+  "name": "local-model-manager-compaction-fix",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test packages/manager/test/*.test.mjs"
+  }
+}

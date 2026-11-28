@@ -1,0 +1,80 @@
+{
+  "name": "@martindye/dsh-local-model-manager",
+  "version": "0.7.0",
+  "description": "DSH model policies, description-gated image release and pluggable local backend management.",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": {
+      "default": "./src/index.mjs"
+    },
+    "./client": {
+      "default": "./src/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "scripts/release-check.mjs",
+    "docs/backend-protocol.md",
+    "docs/portable-setup.md",
+    "docs/npm-release.md"
+  ],
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ],
+      "platform": "web"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "author": "Martin Dye",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/martindye/dsh-local-model-manager.git"
+  },
+  "homepage": "https://github.com/martindye/dsh-local-model-manager#readme",
+  "bugs": {
+    "url": "https://github.com/martindye/dsh-local-model-manager/issues"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "prepublishOnly": "npm run release:check"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.18.4"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@martindye/dsh-model-backend-llama-cpp": "file:backends/llama-cpp"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "llm",
+    "local-models",
+    "model-manager",
+    "context-compaction"
+  ]
+}

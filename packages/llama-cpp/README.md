@@ -1,0 +1,27 @@
+# llama.cpp backend for DSH
+
+**@martindye/dsh-model-backend-llama-cpp** supplies readiness, native context/token counting, CUDA graph environment policy and WebP-to-PNG compatibility. Use **@martindye/dsh-local-model-manager** 0.7.x for managed context planning. This backend remains independently importable.
+
+## Embedded MTP and memory charts
+
+MTP is not available in every model. This backend owns its llama.cpp-specific activation and sizing. Its Plugins page has **Use embedded multi-token prediction (MTP)**, initially off. The selected GGUF must contain an embedded head supported by the installed engine. External draft models are outside this option.
+
+There is no percentage reduction. A version-matched helper uses `no_alloc` model metadata and graph reservations without loading weights or running inference. It sizes the ordinary target at the configured context, then the MTP target and draft context, counting shared weights once. Extra head weights, KV, recurrent rollback and both compute buffers are included. A bounded search finds the largest aligned context within the original budget on **each GPU**. A full context that already fits is retained. Standard GGUF splits are surveyed too.
+
+Colour-coded stacked bars and tables show only the confirmed running model and context, with 1 allocation bar per GPU. Cached calculations for other profiles and comparison scenarios are hidden. Estimates must match the managed launch identity; an unavailable or restarting model shows no chart. Categories are weights, main cache/rollback, draft cache, main compute and draft compute. Raw tensor bytes and total estimated GPU allocation are separate values. These are allocation estimates; the unchanged projector, driver memory, graph captures and other GPU users are outside this comparison. They are not a measured free-VRAM or speed guarantee.
+
+Changes apply on the next managed model request. The manager uses the calculated capacity for prepared calls, catalogue, compaction and output budgeting. Disabling MTP restores configured context. Mode, draft count and sizing inputs are captured per request. Calculations are serialised and cached by model/shard metadata, installed libraries, launch settings and context. Missing, mismatched, unsupported or timed-out plans fail before replacing a healthy server; there is no guessed fallback.
+
+## Setup
+
+No model, compiler or executable is downloaded or installed automatically. Build the optional helper against the **exact** installed engine headers, libraries, commit and compiler ABI; see [native/README.md](native/README.md). Its sidecar fingerprints the helper and shared libraries and is checked before execution. Rebuild after engine changes.
+
+Set `memoryEstimatorCommand`, `memoryLibraryDirectory`, and `memoryProfile` matching the actual launcher. Explicitly provide cacheTypeK, cacheTypeV, batchSize, uBatchSize, parallelSlots, gpuLayers, flashAttention and splitMode. Matching explicit executable arguments override profile fields. Supply the GGUF path through the manager’s resolved model profile or backend modelPath. Script contents/defaults are never guessed. Declare any memory-affecting GGML_/TURBO_ environment controls, including overrides made inside the script.
+
+The managed integration currently requires 1 server slot. Unsupported LoRA, tensor override, expert-cache and other placement controls are refused. `memoryProfiles` allows partial per-model overrides and `enableMtp` opt-outs. `mtpDraftTokens` defaults to 2, range 1–16; exactly that count is sized and passed through LLAMA_ARG_SPEC_DRAFT_N_MAX. Activation uses LLAMA_ARG_SPEC_TYPE=draft-mtp. Scripts must preserve these values; remove conflicting manual speculative flags/environment overrides.
+
+The read-only status route uses DSH’s existing Host/Origin fence and authenticated operator cookie. Non-Web hosts do not mount it. No separate credentials/listener are created.
+
+## Migration
+
+From the unpublished 0.6 prototype, move enableMtp from the manager into this backend’s row and discard mtpContextPercent. Move per-model MTP opt-outs into memoryProfiles. Manager 0.7 uses an optional protocol-v1 context hook and opaque launch identities; engine settings stay here. Nothing has been published by this work.

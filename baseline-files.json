@@ -1,0 +1,202 @@
+[
+  {
+    "path": "packages/llama-cpp/CHANGELOG.md",
+    "sha256": "D0E0B817188A46098F81C4396811263960A76517AADD2443EF98A0273AE84D9E"
+  },
+  {
+    "path": "packages/llama-cpp/cordis.patch.yml",
+    "sha256": "92206E4CB5AAA557BA17041A44EB377D93761D50230999C677D4240B8518F1C4"
+  },
+  {
+    "path": "packages/llama-cpp/LICENSE",
+    "sha256": "E1C7AAC342BC47E2878D77527FDF6246991EC61E34320DA1389762E60CE286B9"
+  },
+  {
+    "path": "packages/llama-cpp/package.json",
+    "sha256": "F6B206094DEDA1042999065054F3CAA3C13FD4C588DBD6D73AADBC6DF215E2E3"
+  },
+  {
+    "path": "packages/llama-cpp/README.md",
+    "sha256": "4B5E956C08E8AD64D3EDF8398793A317A85C4FFA660E7B09B8D1660795A5CA74"
+  },
+  {
+    "path": "packages/llama-cpp/native/build-windows.py",
+    "sha256": "264C19F801F92E7BE4339E3F0829CD52B3E98D50F7C8E4047A1889D181886166"
+  },
+  {
+    "path": "packages/llama-cpp/native/CMakeLists.txt",
+    "sha256": "E8A50F32F869BCCB78AB763AC9CE6FB27CB437FF261A5F9A3E2369C34F8A23F0"
+  },
+  {
+    "path": "packages/llama-cpp/native/memory-plan.cpp",
+    "sha256": "FB0426013F5F1276E14F2CB649C4B30D6C712F73BC27ABE9FA53684A35E1F536"
+  },
+  {
+    "path": "packages/llama-cpp/native/README.md",
+    "sha256": "B5BA7E31D8C8B894E61ADD446EFBC70FE724E373F3A2FE42C17FE4BDC9E35B57"
+  },
+  {
+    "path": "packages/llama-cpp/native/write-manifest.py",
+    "sha256": "09F0D5231F7C8D5B4DE43B24482E0F58B6767AFCDDABD2AF6E4568A753A3C7E5"
+  },
+  {
+    "path": "packages/llama-cpp/scripts/release-check.mjs",
+    "sha256": "424EDA0476B98FEB728C4E8EBE7D21D0399FC03F82B051E926444B1CEAB7265E"
+  },
+  {
+    "path": "packages/llama-cpp/src/client.js",
+    "sha256": "92F50DB4599DE0AF360FA1C7EAAD490E9EE7CFC54E8A53AA7F5C9457930825D6"
+  },
+  {
+    "path": "packages/llama-cpp/src/config.mjs",
+    "sha256": "8D4E8C5A0644C89D49C80D4A44958CFC2E44DE820EFF7CB634A5FD11F1A2CA89"
+  },
+  {
+    "path": "packages/llama-cpp/src/count.mjs",
+    "sha256": "A62F5647A46A72AB6F372BBC32636DC6D03BABAAD373E29B86A1D3444B84DF2D"
+  },
+  {
+    "path": "packages/llama-cpp/src/current-memory.mjs",
+    "sha256": "0019A1AF808EFA76FB7A39724C26D43D7FB55CA96C69A1F02186EC31129B486E"
+  },
+  {
+    "path": "packages/llama-cpp/src/index.mjs",
+    "sha256": "8311360197A0303B2D4D394ADCA1D697A59D19BB2A3062AECF0C3F48E734C675"
+  },
+  {
+    "path": "packages/llama-cpp/src/memory-policy.mjs",
+    "sha256": "969EECAEF98BBF95DD11DF46ADB04AA86DF7F2590DE2F59323AC776BA624C86B"
+  },
+  {
+    "path": "packages/llama-cpp/src/png-compatibility.mjs",
+    "sha256": "FC6FE8DF2855E07AEBD2CB1F690F5D47979F0A11A016BD3AAE4F23875807D3B7"
+  },
+  {
+    "path": "packages/llama-cpp/src/probe.mjs",
+    "sha256": "0B304FC25E8251ADBEAC02231ACF401C028518503D599588AEED651570219354"
+  },
+  {
+    "path": "packages/llama-cpp/src/stop-listener.ps1",
+    "sha256": "3F197CF11AB64A968B159CE37F36DC89A637EE41D808F25721551F9CDCC954AD"
+  },
+  {
+    "path": "packages/manager/CHANGELOG.md",
+    "sha256": "2D9E6684E3FE12BE1F122158AFE202311DC0B9EC5309ED0C1F11BF35C92BF85C"
+  },
+  {
+    "path": "packages/manager/cordis.patch.yml",
+    "sha256": "6DB35E641FBAC90855D3C2E805D8F91CE5867D66EF6416DCBA05213D5B4FB6B0"
+  },
+  {
+    "path": "packages/manager/LICENSE",
+    "sha256": "E1C7AAC342BC47E2878D77527FDF6246991EC61E34320DA1389762E60CE286B9"
+  },
+  {
+    "path": "packages/manager/package.json",
+    "sha256": "46E3352632A87A24FA4E662E2AE10C1F0B43139FE2B338AF7050006448E459F9"
+  },
+  {
+    "path": "packages/manager/README.md",
+    "sha256": "35F711A5ECD489AD2C242453AA0ACA8944BC5A3C2AAAC8A98C255FF722A2D64D"
+  },
+  {
+    "path": "packages/manager/docs/backend-protocol.md",
+    "sha256": "2543E34389BCA8EE8DC593642D55DA7B18803D206A2D31D80B3F68BC66263349"
+  },
+  {
+    "path": "packages/manager/docs/npm-release.md",
+    "sha256": "08542A18A0C70D5DDA3CAB2D6003B34C1B4B364F37C386A09495A0C7EAE83F9D"
+  },
+  {
+    "path": "packages/manager/docs/portable-setup.md",
+    "sha256": "A233C130D6418CE2CFB5622A21A1A3E89A4DE085C9C26A8083F41CEE0244481C"
+  },
+  {
+    "path": "packages/manager/scripts/release-check.mjs",
+    "sha256": "424EDA0476B98FEB728C4E8EBE7D21D0399FC03F82B051E926444B1CEAB7265E"
+  },
+  {
+    "path": "packages/manager/src/automatic-images.mjs",
+    "sha256": "9BBB40BD34E2A8292000A157BBE537E38703B94934305F94E8F9293E4F5FD109"
+  },
+  {
+    "path": "packages/manager/src/backend-context.mjs",
+    "sha256": "E2362659C07BC55E1224BBE907503F902AEB908D6DD4121FBB7000ADEA7E022A"
+  },
+  {
+    "path": "packages/manager/src/backend-request.mjs",
+    "sha256": "25625C88BEFF3C9518D2727D13D2C49D6EC1F733A802FFC7B6D0720AC3797799"
+  },
+  {
+    "path": "packages/manager/src/backends.mjs",
+    "sha256": "3B4C92BFEA59686F5948364A36B6CBDA56FAA69C7F9F4EFC55D2A09CE344D94F"
+  },
+  {
+    "path": "packages/manager/src/cache-pruning.mjs",
+    "sha256": "08A392149290CD6950EF5BB2DF858D1BEF143EA9FBDE889BE88BFADD4D432A40"
+  },
+  {
+    "path": "packages/manager/src/client.js",
+    "sha256": "D44F99EB7012322842770E423E7BCF93987950E185DD18F95F63492D4CEE8ED4"
+  },
+  {
+    "path": "packages/manager/src/compaction-budget.mjs",
+    "sha256": "6AE2064419D5EEB253165D3ED0282655F0F0F9BCF4FCCC3133757C3474470DC4"
+  },
+  {
+    "path": "packages/manager/src/compaction-reasoning.mjs",
+    "sha256": "778EBAFC8ECCC1C42A030CED07C4EAD4698332A578CD2EE76D4886AD162EB5A3"
+  },
+  {
+    "path": "packages/manager/src/config.mjs",
+    "sha256": "2BEAB3F110F11B57920495B29E7AC302797E156455785BE3A96DD386E3283EDF"
+  },
+  {
+    "path": "packages/manager/src/dynamic-output.mjs",
+    "sha256": "19B9D82B152910D8F6E46C7FDAA474105364792CAFF603F8B22A5D1BD7B32C2A"
+  },
+  {
+    "path": "packages/manager/src/forward.mjs",
+    "sha256": "E14A7BB46A576BEDE032B254B6A9A256A8D5E264363EB3D203173884494D0DAC"
+  },
+  {
+    "path": "packages/manager/src/image-accounting.mjs",
+    "sha256": "7545B476BE7DEBA846780938A5513A3545BF30625ECCFECE025EDDCE9568FA40"
+  },
+  {
+    "path": "packages/manager/src/image-offload.mjs",
+    "sha256": "7A5FFC2FB59352DBCC5181D32DC5A03F405773CD2839AB2C192FE7B9C1BC38BD"
+  },
+  {
+    "path": "packages/manager/src/index.mjs",
+    "sha256": "8AE95DB096EF9490AF9DFA42D8E8776FB59F1FFA81C3092CFD02F9693675F318"
+  },
+  {
+    "path": "packages/manager/src/launch-command-visible.ps1",
+    "sha256": "3ACA73821179FD17519DCA3C86E1B3DD090A0D98951257BCD79C3B1FB3C3EF68"
+  },
+  {
+    "path": "packages/manager/src/launch-visible.ps1",
+    "sha256": "8C415D9BE18309EAE3D1CD666967F4AC359FB905300E40B9D300807CDD6AB3CB"
+  },
+  {
+    "path": "packages/manager/src/launch.mjs",
+    "sha256": "E7183F4F7C580850E561A3783AD73A90EBC668498F48BA90AE0B64E9641ECFBC"
+  },
+  {
+    "path": "packages/manager/src/lifecycle.mjs",
+    "sha256": "42C187B959A2744E79467F2CD3A36F8BA204B0187CC4730F34E4FC8EDDEE1C47"
+  },
+  {
+    "path": "packages/manager/src/models.mjs",
+    "sha256": "000389F834DF3375432FD8597927C95AF71CB57C2309121792B444B7C4AE9ED7"
+  },
+  {
+    "path": "packages/manager/src/proxy.mjs",
+    "sha256": "28B1A44FC7D50098383FE3045B72C9848EE09ED78E91AB4D0FE7D38F4A4707DD"
+  },
+  {
+    "path": "packages/manager/src/watch-log.ps1",
+    "sha256": "87C035AB7145C5908FAF0E5D5EED9C2D3D4D19DCFD17A67C8DFE6D538151E389"
+  }
+]
