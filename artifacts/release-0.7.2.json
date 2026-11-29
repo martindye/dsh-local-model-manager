@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-29",
+  "packages": [
+    {
+      "name": "@martindye/dsh-local-model-manager",
+      "version": "0.7.2",
+      "shasum": "70f5496cdf27c5791b866edadca8285973764b63",
+      "integrity": "sha512-Ky5JZhspldjS02AnRxos8AuYEdBxktEqvIh8x+MCpzTCcIJ0AmhMRCqIgRQAF7s6soV97CkWBSQS5xUFThzIvw==",
+      "tarball": "https://registry.npmjs.org/@martindye/dsh-local-model-manager/-/dsh-local-model-manager-0.7.2.tgz"
+    },
+    {
+      "name": "@martindye/dsh-model-dial",
+      "version": "1.0.2",
+      "shasum": "bbdf44a1534f01b908d6cb040c34cda14cf83ecb",
+      "integrity": "sha512-k4VGG8NQXgn7BOXT0aJQNdQ4wuY323rkHvd4LiloeSjKLEAJkb967J/4eZD/Vrn7v88eAutVo/LMaKD52AhCEg==",
+      "tarball": "https://registry.npmjs.org/@martindye/dsh-model-dial/-/dsh-model-dial-1.0.2.tgz"
+    }
+  ],
+  "sourceCommits": {
+    "manager": "d63ed40f7af2115a96c60d0bec9c33ba469e8d88",
+    "dial": "41e6e64907b89d95d39fa76a305e1f93cd3ae532",
+    "isolated": "0955ce8"
+  },
+  "checks": {
+    "offlineManagerPassed": 134,
+    "liveImageCompactionPassed": true,
+    "dialStageTestPassed": true,
+    "deployedSourceMatchesArchive": true,
+    "liveContextTokens": 128512,
+    "pressureThresholdTokens": 116224,
+    "replyTokens": 4096,
+    "reserveTokens": 8192
+  },
+  "engine": {
+    "baseCommit": "f6124e914f60a414a13dbf6d878ff107ac6432fb",
+    "upstreamFix": "f8cc5774e70b95d4ef25129e726b5ffde3ccc222",
+    "librarySha256": "b9f698a1e0ef8efb319f1f0637125faba394c833dc7b3ad1de869d61bdc433eb",
+    "patchSha256": "fc4d38fd3e47ce4195769d3e79e4e8f13b9b55d31e2a3e12428dddf4214319c4"
+  }
+}
