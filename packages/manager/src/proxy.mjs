@@ -80,7 +80,7 @@ export function createModelProxy(config = {}, dependencies = {}) {
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       let backendPolicy
       try{backendPolicy=(await getBackend(cfg)).state?.()}catch(error){backendPolicy={error:error.message}}
-      response.end(JSON.stringify({ ok: true, version: '0.7.2', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, auxiliary: compactionBudgets.status(), backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
+      response.end(JSON.stringify({ ok: true, version: '0.7.3', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, auxiliary: compactionBudgets.status(), backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
       return
     }
     if (url.pathname !== '/v1' && !url.pathname.startsWith('/v1/')) {
