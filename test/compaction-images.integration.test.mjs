@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { test as nodeTest } from 'node:test'
+import { installAutomaticImages, retainedImages } from '../src/automatic-images.mjs'
+import { installCompactionReasoning } from '../src/compaction-reasoning.mjs'
+import { createCompactionBudgetRegistry } from '../src/compaction-budget.mjs'
+
+// Import the built harness without changing its files or starting an application.
+const harness = process.env.DSH_HARNESS_ROOT || fileURLToPath(new URL('../../deepseek-harness/', import.meta.url))
+const hasHarness = existsSync(resolve(harness, 'packages/compaction/compaction-basic/lib/index.js'))
+if (process.env.DSH_HARNESS_ROOT && !hasHarness) throw new Error('DSH_HARNESS_ROOT must point to a built DSH checkout')
+const test = (name, run) => nodeTest(name, {
+  skip: !hasHarness && 'Built DSH checkout unavailable; set DSH_HARNESS_ROOT to run integration tests',
+}, run)
+const requireHarness = createRequire(resolve(harness, 'packages/compaction/compaction-basic/package.json'))
+const load = name => hasHarness ? import(pathToFileURL(requireHarness.resolve(name))) : {}
+const [
+  { Context }, { default: LlmRuntime, LlmAdapter, createUserMessage, createMessage },
+  { default: BasicCompactionEngine }, { default: SessionStore, SessionId },
+  { default: SessionProjectionRegistry }, { default: TokenMeter },
+  { imageOffloadProjection },
+] = await Promise.all([
+  load('@deepseek-ai/cordis'), load('@deepseek-ai/dsh-llm'),
+  load('@deepseek-ai/dsh-compaction-basic'), load('@deepseek-ai/dsh-session'),
+  load('@deepseek-ai/dsh-session-projection'), load('@deepseek-ai/dsh-token-meter'),
+  load('@deepseek-ai/dsh-compaction-image-offload/projection'),
+])
+
+async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false } = {}) {
+  const ctx = new Context()
+  t.after(() => ctx.fiber.dispose())
+  new LlmRuntime(ctx)
+  new SessionStore(ctx)
+  new SessionProjectionRegistry(ctx)
+  new TokenMeter(ctx)
+  ctx.sessions.registerMessageProjection(imageOffloadProjection)
+  const calls = [], logs = []
+  let session, imageFiber, descriptionCount = 0, summaryCount = 0
+  const budgets = createCompactionBudgetRegistry()
+  const settings = {
+    automaticImageDescriptions: true, imageReleaseTiming: 'compaction',
+    imageDescriptionBatchSize: 4, ...config,
+  }
+
+  class ScriptedVisionAdapter extends LlmAdapter {
+    async resolveModel(provider, model) {
+      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow: 6000 } }
+    }
+    async * stream(options) {
+      options.signal?.throwIfAborted()
+      calls.push(options)
+      const lastText = options.messages.at(-1)?.content[0]?.text || ''
+      let text
+      if (lastText.startsWith('[DSH image checkpoint ')) {
+        descriptionCount++
+        const indexes = [...lastText.matchAll(/(\d+) = sha256:[a-f0-9]{64}/g)].map(match => Number(match[1]))
+        assert.ok(indexes.length)
+        text = JSON.stringify({ images: indexes.map(index => ({ index, description: `Observed frame ${index}: a red object is visible beside a blue wall.` })) })
+        const response = await behaviour.description?.({ session, options, descriptionCount, settings, controller, disposePlugin: () => imageFiber.dispose() })
+        text = response?.text ?? text
+      } else {
+        summaryCount++
+        await behaviour.summary?.({ session, options, summaryCount })
+        text = 'Checkpoint: continue the requested frame analysis; preserve the saved visual observations.'
+      }
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    }
+  }
+  ctx.llm.registerAdapter(['fixture'], new ScriptedVisionAdapter())
+  const compact = new BasicCompactionEngine(ctx, {
+    auto: false, thresholdRatio: 0.5, headroomTokens: 0, maxTokens: 1000,
+    retainTokens: 500, compactionRetries: 0,
+  })
+  const controller = new AbortController()
+  session = ctx.sessions.create(SessionId('image-compaction-fixture'))
+  for (let turn = 1; turn <= 6; turn++) {
+    session.append('turn/start', { turn })
+    const images = Array.from({ length: imageCount }, (_, index) => ({
+      type: 'image', attachment: {
+        attachmentId: `sha256:${index.toString(16).padStart(64, '0')}`,
+        mediaType: 'image/png', width: 100, height: 100, bytes: 100,
+      },
+    }))
+    session.append('user/message', createUserMessage({
+      source: { kind: 'user' }, content: [
+        { type: 'text', text: 'Retain these frame findings and continue the requested analysis. '.repeat(30) },
+        ...turn === 6 ? images : [],
+      ],
+    }), { surfaceOp: 'append' })
+    session.append('step/start', { turn, step: 1 })
+    if (turn === 1) session.append('request/header', {
+      reason: 'initial', header: { config: { provider: 'fixture', model: 'vision' } },
+    })
+    session.append('assistant/message', {
+      turn, step: 1, stream: [], message: createMessage({
+        role: 'assistant', source: { kind: 'model', provider: 'fixture', model: 'vision' },
+        content: [{ type: 'text', text: 'Recorded task findings and relevant implementation details. '.repeat(30) }],
+      }),
+    }, { surfaceOp: 'append' })
+    session.append('step/end', { turn, step: 1 })
+    session.append('turn/end', { turn, reason: { kind: 'completed' } })
+  }
+  session.append('turn/start', { turn: 7 })
+  const agent = { session, options: { provider: 'fixture', model: 'vision' } }
+  if (tenPercent) installCompactionReasoning(ctx, { compactionTenPercent: true }, message => logs.push(message), budgets)
+  imageFiber = await ctx.plugin(child => {
+    installAutomaticImages(child, settings, message => logs.push(message), budgets)
+  })
+  await ctx.waterfall('agent/pre-step', { agent, signal: controller.signal }, async () => undefined)
+  return {
+    ctx, session, agent, compact, controller, calls, logs, budgets,
+    run: (trigger = 'pressure') => compact.compactIfNeeded(agent, trigger, controller.signal),
+    get descriptionCount() { return descriptionCount },
+    get summaryCount() { return summaryCount },
+  }
+}
+
+test('manual compaction also refreshes its selected span before producing one summary', async t => {
+  const f = await fixture(t, { imageCount: 2 })
+  f.session.append('turn/end', { turn: 7, reason: { kind: 'completed' } })
+  // Isolate the compaction transaction; there is no running loop in this fixture.
+  f.agent.runMaintenance = operation => operation(new AbortController().signal)
+  assert.ok(await f.compact.compactNow(f.agent, f.controller.signal))
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(retainedImages(f.session).length, 0)
+  const end = f.session.snapshotEvents().find(event => event.type === 'compaction/end')
+  assert.equal(end.data.turn, null)
+  assert.equal(end.data.error, undefined)
+})
+
+test('pinned recent images stay available for comparison while older images are released', async t => {
+  const f = await fixture(t, { config: { imageRetentionCount: 2 } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 1)
+  assert.deepEqual(retainedImages(f.session).map(image => image.ref.attachmentId), [4, 5].map(index => `sha256:${index.toString(16).padStart(64, '0')}`))
+})
+
+test('malformed descriptions retain the images and still allow the summary to complete', async t => {
+  const f = await fixture(t, { behaviour: { description: () => ({ text: 'invalid description JSON' }) } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(retainedImages(f.session).length, 6)
+  assert.ok(!f.session.snapshotEvents().some(event => event.type === 'image/offload'))
+})
+
+test('cancellation during image description saves nothing and dispatches no summary', async t => {
+  const reason = new Error('cancelled by the user')
+  const f = await fixture(t, { behaviour: { description: ({ controller }) => controller.abort(reason) } })
+  await assert.rejects(f.run(), error => error === reason)
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 0)
+  assert.equal(retainedImages(f.session).length, 6)
+  assert.ok(!f.session.snapshotEvents().some(event => event.type === 'image/offload'))
+})
+
+test('an unrelated history edit still triggers the real compaction stability guard', async t => {
+  const f = await fixture(t, { behaviour: { description: ({ session }) => {
+    session.append('user/message', createUserMessage({
+      source: { kind: 'user' }, content: [{ type: 'text', text: 'New independent context arrived.' }],
+    }), { surfaceOp: 'append' })
+  } } })
+  await assert.rejects(f.run(), /session surface changed during summarization/)
+  assert.equal(f.summaryCount, 0)
+  assert.equal(retainedImages(f.session).length, 6)
+  assert.ok(!f.session.snapshotEvents().some(event => event.type === 'image/offload'))
+})
+
+test('disabling automatic release while the description runs preserves all visual data', async t => {
+  const f = await fixture(t, { behaviour: { description: ({ settings }) => { settings.automaticImageDescriptions = false } } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(retainedImages(f.session).length, 6)
+  assert.ok(!f.session.snapshotEvents().some(event => event.type === 'image/offload'))
+})
+
+test('the 10% compaction policy and protected image budget survive checkpoint recovery', async t => {
+  const f = await fixture(t, { tenPercent: true, config: { imageDescriptionMaxTokens: 128 } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 2)
+  assert.equal(f.summaryCount, 1)
+  assert.deepEqual(f.calls.map(options => options.maxTokens), [128, 128, 600])
+  for (const options of f.calls) {
+    assert.equal(f.budgets.match(Buffer.from(JSON.stringify({
+      model: options.model, max_tokens: options.maxTokens, messages: options.messages,
+    }))), null, 'each completed or handed-off request releases its budget registration')
+  }
+})
+
+test('disposing the plugin during description leaves the original summary and images intact', async t => {
+  const f = await fixture(t, { behaviour: { description: async ({ disposePlugin }) => { await disposePlugin() } } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(retainedImages(f.session).length, 6)
+  assert.ok(!f.session.snapshotEvents().some(event => event.type === 'image/offload'))
+})
+
+test('a refused description save never releases images or spends a summary inference', async t => {
+  const f = await fixture(t, { behaviour: { description: ({ session }) => {
+    const append = session.append.bind(session)
+    session.append = (type, data, ...options) => {
+      if (type === 'user/message' && data.source?.kind === 'model-manager-image-description') throw new Error('description save refused')
+      return append(type, data, ...options)
+    }
+  } } })
+  await assert.rejects(f.run(), /description save refused/)
+  assert.equal(f.descriptionCount, 1)
+  assert.equal(f.summaryCount, 0)
+  assert.equal(retainedImages(f.session).length, 6)
+  assert.ok(!f.session.snapshotEvents().some(event => event.type === 'image/offload'))
+})
+
+for (const trigger of ['pressure', 'context-overflow']) {
+  test(`${trigger}: image batches and the summary complete in one compaction without discarded inference`, async t => {
+    const f = await fixture(t)
+    const result = await f.run(trigger)
+    assert.ok(result)
+    assert.equal(f.descriptionCount, 2, 'all 6 retained images are described in batches of at most 4')
+    assert.equal(f.summaryCount, 1, 'no full summary is generated against an obsolete snapshot')
+    assert.equal(retainedImages(f.session).length, 0)
+    const events = f.session.snapshotEvents()
+    assert.equal(events.filter(event => event.type === 'compaction/start').length, 1)
+    assert.equal(events.filter(event => event.type === 'compaction/end').length, 1)
+    assert.ok(!events.find(event => event.type === 'compaction/end').data.error)
+    assert.equal(events.filter(event => event.type === 'compaction/summary').length, 1)
+    const saved = f.session.surface.nodes.map(seq => f.session.deriveEventMessage(f.session.eventAt(seq)))
+      .filter(message => message.source?.kind === 'model-manager-image-description')
+    assert.equal(saved.flatMap(message => message.source.images).length, 6)
+  })
+}

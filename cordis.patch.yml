@@ -1,6 +1,6 @@
 - insert:
     - id: local-model-manager
-      name: '@martin/dsh-local-model-manager'
+      name: '@martindye/dsh-local-model-manager'
       config:
         backend: external
         manageServer: false

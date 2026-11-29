@@ -1,10 +1,10 @@
 # Portable setup
 
-Install the generic manager and the backend plugin matching your engine. For llama.cpp, enable `@martin/dsh-model-backend-llama-cpp`, then configure:
+Install the generic manager and the backend plugin matching your engine. For llama.cpp, enable `@martindye/dsh-model-backend-llama-cpp`, then configure:
 
 ```yaml
 - id: local-model-manager
-  name: '@martin/dsh-local-model-manager'
+  name: '@martindye/dsh-local-model-manager'
   config:
     backend: llama.cpp
     acceleration: cuda

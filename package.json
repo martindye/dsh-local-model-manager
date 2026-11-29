@@ -1,6 +1,6 @@
 {
-  "name": "@martin/dsh-local-model-manager",
-  "version": "0.5.0",
+  "name": "@martindye/dsh-local-model-manager",
+  "version": "0.7.1",
   "description": "DSH model policies, description-gated image release and pluggable local backend management.",
   "type": "module",
   "main": "src/index.mjs",
@@ -16,9 +16,13 @@
   "files": [
     "src",
     "cordis.patch.yml",
-    "docs",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md",
+    "scripts/release-check.mjs",
+    "docs/backend-protocol.md",
+    "docs/portable-setup.md",
+    "docs/npm-release.md"
   ],
   "dsh": {
     "client": {
@@ -44,18 +48,33 @@
     "url": "https://github.com/martindye/dsh-local-model-manager/issues"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "prepublishOnly": "npm run release:check"
   },
   "peerDependencies": {
     "@deepseek-ai/schemastery": "^3.18.4"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "^22.19.0 || >=24.0.0"
   },
   "dependencies": {
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@martin/dsh-model-backend-llama-cpp": "file:backends/llama-cpp"
-  }
+    "@martindye/dsh-model-backend-llama-cpp": "file:backends/llama-cpp"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "llm",
+    "local-models",
+    "model-manager",
+    "context-compaction"
+  ]
 }

@@ -5,7 +5,8 @@ import { once } from 'node:events'
 import { DEFAULTS, readConfig } from './config.mjs'
 import { forwardRequest } from './forward.mjs'
 import { ModelLifecycle } from './lifecycle.mjs'
-import { modelRequest, outputLimitFromSettings } from './models.mjs'
+import { outputLimitFromSettings } from './models.mjs'
+import { backendRequest } from './backend-request.mjs'
 import { dynamicOutputBody, outputPreferences } from './dynamic-output.mjs'
 import { createCompactionBudgetRegistry } from './compaction-budget.mjs'
 import { EXTERNAL_BACKEND } from './backends.mjs'
@@ -75,19 +76,21 @@ export function createModelProxy(config = {}, dependencies = {}) {
       // What the manager is doing right now, for the model dial and probes:
       // 'starting' means a launch is in flight and any request will be held.
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-      response.end(JSON.stringify({ ok: true, version: '0.5.0', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
+      let backendPolicy
+      try{backendPolicy=(await getBackend(cfg)).state?.()}catch(error){backendPolicy={error:error.message}}
+      response.end(JSON.stringify({ ok: true, version: '0.7.0', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
       return
     }
     if (url.pathname !== '/v1' && !url.pathname.startsWith('/v1/')) {
       response.writeHead(404, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ error: { message: '@martin/dsh-local-model-manager only fronts /v1/*', type: 'invalid_request_error' } }))
+      response.end(JSON.stringify({ error: { message: '@martindye/dsh-local-model-manager only fronts /v1/*', type: 'invalid_request_error' } }))
       return
     }
     const driver = await getBackend(cfg)
     const count = dependencies.countInputTokens ?? driver.countInputTokens
     const body = await readBody(request, cfg.maxBodyBytes)
     const { model, stream } = parseBody(body)
-    const selected = modelRequest(cfg, model)
+    const selected = await backendRequest(cfg, model, driver, {log})
     const output = outputPreferences(cfg)
     const pngEnabled = pngCompatibilityEnabled(cfg)
     const chat = request.method === 'POST' && url.pathname === '/v1/chat/completions'
@@ -172,6 +175,16 @@ export function createModelProxy(config = {}, dependencies = {}) {
   server.keepAliveTimeout = 600000
   return {
     server, lifecycle, log, compactionBudgets, getBackend,
+    async runningMemory() {
+      const active = lifecycle.activeRequest
+      if (!active || lifecycle.health.kind !== 'ready' || lifecycle.pending) return null
+      const snapshot = readConfig(cfg)
+      if (snapshot.backend !== active.config.backend) return null
+      const probe = await lifecycle.probe(active.config)
+      if (active !== lifecycle.activeRequest || lifecycle.pending || !probe.running || !lifecycle.matches(probe, active)) return null
+      return { backend: snapshot.backend, modelId: active.modelId,
+        contextTokens: active.contextSize, launchKey: active.launchKey }
+    },
     async listen() {
       const runtime=readConfig(cfg)
       log(`starting: proxy ${cfg.proxyHost}:${cfg.proxyPort} -> ${runtime.targetHost}:${runtime.targetPort} (default context ${runtime.defaultContextSize})`)

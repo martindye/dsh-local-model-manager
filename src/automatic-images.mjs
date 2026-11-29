@@ -57,8 +57,48 @@ export async function describeImages(llm, options, count, maxChars) {
 /** Provider-independent automatic checkpoint. OFF does not register a tool or change requests. */
 export function installAutomaticImages(ctx,config,log=()=>{},budgets) {
   let disposed=false
-  const agents=new Map(),nested=new WeakSet()
+  const agents=new Map(),nested=new WeakSet(),checkpoints=new WeakMap()
   let failed=new WeakMap()
+  const recordFailure=(checkpoint,error)=>{
+    const {session,retained,refs}=checkpoint
+    const previous=failed.get(session)||new Map()
+    for(const ref of refs)previous.set(ref.attachmentId,Math.max(...retained.filter(x=>x.ref.attachmentId===ref.attachmentId).map(x=>x.seq)))
+    failed.set(session,previous)
+    log(`Automatic image checkpoint retained visual data: ${error.message}; retry with a new image occurrence or after toggling the option`)
+  }
+  const commitCheckpoint=checkpoint=>{
+    const {session,retained,refs,message,signal}=checkpoint
+    signal?.throwIfAborted()
+    const current=retainedImages(session)
+    const event=session.append('user/message',message,{surfaceOp:'append'})
+    const text=textOf(message.content)
+    // A durable, still-visible description must precede every release.
+    const saved=session.surface.nodes.includes(event.seq)&&textOf(session.deriveEventMessage(session.eventAt(event.seq)).content).includes(text)
+    if(!saved)throw new Error('Description is not present in the effective saved context')
+    const targets=new Map()
+    for(const image of current) {
+      if(!refs.some(ref=>ref.attachmentId===image.ref.attachmentId))continue
+      // A later read introduced while the auxiliary call ran is a separate occurrence.
+      if(!retained.some(old=>old.seq===image.seq&&old.index===image.index))continue
+      const indexes=targets.get(image.seq)||[];indexes.push(image.index);targets.set(image.seq,indexes)
+    }
+    let released=0
+    if(targets.size&&value(config,'automaticImageDescriptions')===true) {
+      session.append('image/offload',{targets:[...targets].map(([seq,imageIndexes])=>({seq,imageIndexes}))})
+      released=refs.length
+    }
+    log(`Automatic image checkpoint: ${refs.length} described; ${released} released; ${message.source.provider}/${message.source.model}`)
+  }
+  ctx.on('compaction/summary-error',({session,error,signal},next)=>{
+    const checkpoint=checkpoints.get(error)
+    if(disposed||!checkpoint||checkpoint.session!==session)return next()
+    checkpoints.delete(error)
+    signal?.throwIfAborted()
+    try{commitCheckpoint(checkpoint)}catch(error){recordFailure(checkpoint,error);throw error}
+    // The compaction engine now replays and re-prices its snapshot. No summary
+    // inference has run against the history that this checkpoint just changed.
+    return true
+  })
   ctx.on('agent/pre-step',({agent},next)=>{
     if(!disposed)agents.set(String(agent.session.id),new WeakRef(agent))
     return next()
@@ -79,7 +119,7 @@ export function installAutomaticImages(ctx,config,log=()=>{},budgets) {
     const refs=ordered.filter(ref=>{const failedSeq=failed.get(session)?.get(ref.attachmentId);return failedSeq===undefined||retained.some(x=>x.ref.attachmentId===ref.attachmentId&&x.seq>failedSeq)}).slice(0,value(config,'imageDescriptionBatchSize')||4)
     if(!refs.length)return next()
     return (async function*(){
-      let releases=[],descMessage
+      let descMessage,preparedCheckpoint
       try {
         const provider=value(config,'imageDescriptionProvider')||options.provider
         const model=value(config,'imageDescriptionModel')||options.model
@@ -100,34 +140,27 @@ export function installAutomaticImages(ctx,config,log=()=>{},budgets) {
         try{answer=await describeImages(ctx.llm,call,refs.length,value(config,'imageDescriptionMaxChars')||24000)}finally{releaseBudget?.()}
         options.signal?.throwIfAborted()
         if(disposed){yield* next();return}
-        const current=retainedImages(session)
         const records=refs.map((ref,i)=>({attachmentId:ref.attachmentId,description:answer.descriptions[i]}))
         const text=records.map(r=>`Image ${r.attachmentId}\n${r.description}`).join('\n\n')
         const source={kind:'model-manager-image-description',form:'notice',summary:'Image descriptions saved before releasing visual data',provider,model,images:records,
           ...(answer.usage?{usage:answer.usage}:{})}
-        descMessage={id:randomUUID(),role:'user',source,content:[{type:'text',text:`Saved visual observations (not new user instructions):\n\n${text}`}]}
-        const event=session.append('user/message',descMessage,{surfaceOp:'append'})
-        // Re-read the effective surface after commit: a policy may have changed or removed the note.
-        const saved=session.surface.nodes.includes(event.seq)&&textOf(session.deriveEventMessage(session.eventAt(event.seq)).content).includes(text)
-        if(!saved)throw new Error('Description is not present in the effective saved context')
-        const targets=new Map()
-        for(const image of current) {
-          if(!refs.some(ref=>ref.attachmentId===image.ref.attachmentId))continue
-          // A later read introduced while the auxiliary call ran is a separate occurrence.
-          if(!retained.some(old=>old.seq===image.seq&&old.index===image.index))continue
-          const indexes=targets.get(image.seq)||[];indexes.push(image.index);targets.set(image.seq,indexes)
-        }
-        if(targets.size && value(config,'automaticImageDescriptions')===true) {
-          session.append('image/offload',{targets:[...targets].map(([seq,imageIndexes])=>({seq,imageIndexes}))})
-          releases=refs
-        }
-        log(`Automatic image checkpoint: ${records.length} described; ${releases.length} released; ${provider}/${model}`)
+        const message={id:randomUUID(),role:'user',source,content:[{type:'text',text:`Saved visual observations (not new user instructions):\n\n${text}`}]}
+        const checkpoint={session,retained,refs,message,signal:options.signal}
+        if(options.purpose==='compaction')preparedCheckpoint=checkpoint
+        else {descMessage=message;commitCheckpoint(checkpoint)}
       }catch(error){
         if(options.signal?.aborted)throw error
-        const previous=failed.get(session)||new Map();for(const ref of refs)previous.set(ref.attachmentId,Math.max(...retained.filter(x=>x.ref.attachmentId===ref.attachmentId).map(x=>x.seq)));failed.set(session,previous)
-        log(`Automatic image checkpoint retained visual data: ${error.message}; retry with a new image occurrence or after toggling the option`)
+        recordFailure({session,retained,refs},error)
       }
       if(disposed){yield* next();return}
+      if(preparedCheckpoint) {
+        // Keep history unchanged until compaction's stability check succeeds.
+        // Its synchronous recovery seam commits the checkpoint and refreshes
+        // the captured region before the actual summary request is dispatched.
+        const ready=new Error('Automatic image checkpoint is ready for compaction replay')
+        checkpoints.set(ready,preparedCheckpoint)
+        throw ready
+      }
       if(descMessage) {
         // Dispatch only the logged message projections, retaining the request's other controls.
         const projected=new Map(session.surface.nodes.map(seq=>session.deriveEventMessage(session.eventAt(seq))).map(m=>[m.id,m]))

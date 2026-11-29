@@ -1,16 +1,20 @@
-import Schema from '@deepseek-ai/schemastery'
 import { createHash } from 'node:crypto'
 import { probeServer } from './probe.mjs'
 import { countInputTokens } from './count.mjs'
 import { createPngCompatibility } from './png-compatibility.mjs'
+import { createMemoryPolicy } from './memory-policy.mjs'
+import { readConfig } from './config.mjs'
+import { currentMemoryReport } from './current-memory.mjs'
 
-export const Config=Schema.object({tokenCountCacheEntries:Schema.number().min(0).max(4096).step(1).default(128)})
+export {Config} from './config.mjs'
 
 export const name = 'model-backend-llama-cpp'
-export const descriptor = Object.freeze({ id: 'llama.cpp', label: 'llama.cpp', capabilities: { context: true, tokenCount: true, imagePricing: true, cudaGraphs: true, pngCompatibility: true } })
+export const descriptor = Object.freeze({ id: 'llama.cpp', label: 'llama.cpp', capabilities: { context: true, tokenCount: true, imagePricing: true, cudaGraphs: true, pngCompatibility: true, mtp: true } })
 
 /** Backend protocol v1. Registration is an effect and owns no model process. */
-export function createLlamaCppBackend(config = {}) {
+export function createLlamaCppBackend(config = {},dependencies={}) {
+  const backendConfig=config
+  const memoryPolicy=createMemoryPolicy(config,dependencies)
   const counts=new Map();let identity
   const cacheLimit=config.tokenCountCacheEntries ?? 128
   const updateIdentity=props=>{
@@ -21,6 +25,9 @@ export function createLlamaCppBackend(config = {}) {
   const png = createPngCompatibility()
   const driver = {
     ...descriptor, protocolVersion: 1,
+    prepareModelRequest:memoryPolicy.prepare,
+    state:memoryPolicy.state,
+    dispose:memoryPolicy.dispose,
     async probe(config) {
       const result=await probeServer(config,updateIdentity)
       if(!result.running){counts.clear();identity=undefined}
@@ -45,6 +52,12 @@ export function createLlamaCppBackend(config = {}) {
       const env = { ...environment }
       const option = config.disableCudaGraphs
       const disabled = typeof option?.get === 'function' ? option.get() : option
+      const launch=config.backendLaunch
+      if(!launch&&readConfig(backendConfig).enableMtp===true)throw new Error('Managed MTP requires a manager with backend context planning support')
+      if(launch?.owner==='llama.cpp'&&launch.mode!=='passthrough'){
+        env.LLAMA_ARG_SPEC_TYPE=launch.mode
+        if(launch.mode==='draft-mtp')env.LLAMA_ARG_SPEC_DRAFT_N_MAX=String(launch.draftTokens)
+      }
       if (config.acceleration === 'cuda') {
         if (disabled) env.GGML_CUDA_DISABLE_GRAPHS = '1'
         else delete env.GGML_CUDA_DISABLE_GRAPHS
@@ -61,4 +74,17 @@ export function createLlamaCppBackend(config = {}) {
 export function apply(ctx, config = {}) {
   const driver=createLlamaCppBackend(config)
   ctx.on('model-manager/backends', ({add})=>add(driver))
+  ctx.effect(()=>()=>driver.dispose())
+  ctx.inject?.(['settings'],child=>{child.effect(()=>child.settings.configure({auto:false},ctx.fiber))})
+  ctx.inject?.(['webServer','connection'],child=>{
+    child.effect(()=>child.webServer.register({kind:'exact',path:'/api/model-backend-llama-cpp/memory',handler:async(request,response)=>{
+      const rejection=child.connection.requestRejection(request)
+      if(rejection!==undefined){response.writeHead(rejection);response.end();return}
+      if(request.method!=='GET'){response.writeHead(405);response.end();return}
+      const running = {}
+      child.emit('model-manager/running-memory', running)
+      const report = currentMemoryReport(driver.state(), await running.result)
+      response.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});response.end(JSON.stringify(report))
+    }}))
+  })
 }

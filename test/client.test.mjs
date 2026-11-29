@@ -47,17 +47,20 @@ function fixture({ writable = true, accepted = true, reject = false, backendAvai
   }
   plugin.apply(ctx)
   const render = () => entries[0].Component({ ...entries[0].options.inject(), t: (key) => dictionaries.en[key], view: 'page' })
-  const controls = () => render().children.filter(child => child?.type === 'label').flatMap(child => child.children).filter(child => ['input','textarea','select'].includes(child?.type))
+  const descendants = node => Array.isArray(node) ? node.flatMap(descendants)
+    : node && typeof node === 'object' ? [node, ...descendants(node.children || [])] : []
+  const controls = () => descendants(render()).filter(child => ['input','textarea','select'].includes(child?.type))
   const allInputs = () => { const order=['outputTokenReserve','outputTokenCeiling'];return controls().filter(x=>x.type==='input').sort((a,b)=>{const aa=String(a.props.key||'').split(':')[0],bb=String(b.props.key||'').split(':')[0];return (order.indexOf(aa)<0?10:order.indexOf(aa))-(order.indexOf(bb)<0?10:order.indexOf(bb))}) }
-  const inputs = () => {const labels=['Enable CUDA graphs','Open diagnostic window','Release images after description','Dynamic output token limit','Summarise without reasoning','Compaction output: 10% of context','Send WebP images as PNG'];return labels.map(label=>render().children.find(child=>child?.type==='label'&&child.children[1]===label)?.children[0])}
-  return { entries, inputs, allInputs, controls, writes, state, render, control:field=>render().children.find(x=>x?.type==='label'&&x.props.key===field)?.children.find(x=>['input','textarea','select'].includes(x?.type)) }
+  const control = field => controls().find(input => input.props.name === field)
+  const inputs = () => ['disableCudaGraphs','openConsole','offloadDescribedImages','dynamicOutputTokens','compactWithoutThinking','compactionTenPercent','pngImageCompatibility'].map(control)
+  return { entries, inputs, allInputs, controls, writes, state, render, control }
 }
 
 test('launch controls are registered on bundle and row configuration pages', async () => {
   const f = fixture(); await new Promise(resolve=>setImmediate(resolve))
   assert.deepEqual(f.entries.map(entry => [entry.options.name, entry.options.key]), [
-    ['plugins.bundle.config', '@martin/dsh-local-model-manager'],
-    ['plugins.row.config', '@martin/dsh-local-model-manager#local-model-manager'],
+    ['plugins.bundle.config', '@martindye/dsh-local-model-manager'],
+    ['plugins.row.config', '@martindye/dsh-local-model-manager#local-model-manager'],
   ])
   assert.equal(f.inputs()[0].props.checked, true)
   assert.equal(f.inputs()[1].props.checked, true)

@@ -1,6 +1,6 @@
 {
-  "name": "@martin/dsh-model-backend-llama-cpp",
-  "version": "0.1.0",
+  "name": "@martindye/dsh-model-backend-llama-cpp",
+  "version": "0.3.0",
   "description": "llama.cpp backend capabilities for the DSH local model manager.",
   "type": "module",
   "main": "src/index.mjs",
@@ -10,18 +10,28 @@
     },
     "./client": {
       "default": "./src/client.js"
+    },
+    "./package.json": {
+      "default": "./package.json"
     }
   },
   "files": [
     "src",
+    "cordis.patch.yml",
     "README.md",
     "LICENSE",
-    "cordis.patch.yml"
+    "CHANGELOG.md",
+    "scripts/release-check.mjs",
+    "native"
   ],
   "dsh": {
     "client": {
       "platform": "web",
-      "inject": []
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     },
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -30,15 +40,46 @@
   "license": "MIT",
   "author": "Martin Dye",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "prepublishOnly": "npm run release:check"
   },
   "peerDependencies": {
-    "@deepseek-ai/schemastery": "^3.18.4"
+    "@deepseek-ai/schemastery": "^3.18.4",
+    "@martindye/dsh-local-model-manager": "^0.7.0"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "^22.19.0 || >=24.0.0"
   },
   "dependencies": {
     "sharp": "0.35.5"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "llm",
+    "local-models",
+    "llama.cpp",
+    "gguf",
+    "cuda"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/martindye/dsh-local-model-manager.git",
+    "directory": "backends/llama-cpp"
+  },
+  "homepage": "https://github.com/martindye/dsh-local-model-manager#readme",
+  "bugs": {
+    "url": "https://github.com/martindye/dsh-local-model-manager/issues"
+  },
+  "peerDependenciesMeta": {
+    "@martindye/dsh-local-model-manager": {
+      "optional": true
+    }
   }
 }

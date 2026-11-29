@@ -34,6 +34,9 @@ export class ModelLifecycle {
   }
 
   matches(probe, request) {
+    if(request.requireManagedLaunch&&!this.activeRequest)return false
+    if(request.configurationKey&&probe.configurationKey&&request.configurationKey!==probe.configurationKey)return false
+    if(this.activeRequest?.launchKey&&request.launchKey&&this.activeRequest.launchKey!==request.launchKey)return false
     const context = probe.nCtx == null || (request.contextSize <= probe.nCtx && probe.nCtx < request.contextSize + request.config.contextRounding)
     const model = !request.servedModel || probe.modelIds.includes(request.servedModel)
     return context && model
@@ -51,7 +54,7 @@ export class ModelLifecycle {
   start(request, label = 'start') {
     const preferences = launchPreferences(request.config)
     const launch = serverLaunch(request.config, request.contextSize, this.launchEnvironment ? this.launchEnvironment(request.config, this.environment) : this.environment, this.platform, request.modelId)
-    this.log(`starting server: ${request.config.startCommand || request.config.startScript} -ContextSize ${request.contextSize} (CUDA graphs ${preferences.disableCudaGraphs ? 'disabled' : 'enabled'}, console ${preferences.openConsole ? 'visible' : 'hidden'})`)
+    this.log(`starting server: ${request.config.startCommand || request.config.startScript} -ContextSize ${request.contextSize} (configuration ${request.configurationKey??'default'}, base context ${request.baseContextSize??request.contextSize}, CUDA graphs ${preferences.disableCudaGraphs ? 'disabled' : 'enabled'}, console ${preferences.openConsole ? 'visible' : 'hidden'})`)
     this.setState('starting', `${label} (context ${request.contextSize})`)
     this.childExitCode = null
     let descriptor
@@ -163,6 +166,8 @@ export class ModelLifecycle {
       return this.waitForReady(request, 'cold start')
     }
     if (!this.matches(probe, request)) {
+      // Validate the replacement before stopping a healthy existing process.
+      serverLaunch(request.config,request.contextSize,this.launchEnvironment?this.launchEnvironment(request.config,this.environment):this.environment,this.platform,request.modelId)
       this.log(`model/context mismatch: running n_ctx=${probe.nCtx}, requested ${request.contextSize} â€” restarting to match`)
       await this.stop(request)
       this.start(request, 'resize/model restart')

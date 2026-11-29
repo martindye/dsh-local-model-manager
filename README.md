@@ -1,6 +1,10 @@
 # DSH local model manager
 
-Version 0.5.0 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martin/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Engine-specific context planning belongs to backend plugins. The manager keeps prepared calls, model metadata, compaction, output budgets and launches aligned with a backend’s calculated capacity. Embedded MTP configuration and GPU memory charts belong to **@martindye/dsh-model-backend-llama-cpp**; the manager has no MTP toggle or percentage reduction.
+
+Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
+
+Version 0.7.1 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 
@@ -14,9 +18,11 @@ Choose a backend plugin and the acceleration mode matching the installed server.
 
 **Release images after description** offers the manual `offload_described_images` action. **Automatically describe images before release** is a separate, default-OFF option that requires no voluntary housekeeping call. It runs a description checkpoint through a DSH vision route, commits image-linked observations as visible conversation context, then appends DSH's standard `image/offload` event. Failed, empty, malformed, cancelled, token-truncated or unsaved descriptions retain their images. Original files remain available for rereading; later reads introduce separate occurrences.
 
-Automatic checkpoints default to **compaction timing** to coordinate with a history rewrite already taking place. They prioritise retained images outside the summary prefix, which would otherwise remain as visual context. Ordinary-request timing releases earlier but may rebuild the prompt cache more often. Same-route checkpoints retain the existing prefix/tools and do not attach an image twice. Missing selected images are supplied explicitly. No checkpoint tool calls are executed.
+Automatic checkpoints default to **compaction timing** to coordinate with a history rewrite already taking place. For compaction calls, completed descriptions are committed through DSH's existing `compaction/summary-error` recovery seam. The engine refreshes its captured history before generating the summary, so image release does not invalidate an already-generated summary. Eligible image batches are processed within the same compaction transaction; pinned recent images remain available. Descriptions are appended outside the selected prefix. This applies to pressure, overflow and manual compaction without changing DSH's stability checks.
 
-Defaults: current provider/model, 8,192 output tokens including reasoning, 24,000 checkpoint characters, at most four images per checkpoint and zero explicitly pinned recent images. All are editable. Set a recent-image retention count when continued visual comparison is needed. Remaining images stay retained for another checkpoint. Failed image occurrences are not repeatedly retried every request; reread the image or toggle/reconfigure the option to retry.
+Checkpoints prioritise retained images outside the summary prefix, which would otherwise remain as visual context. Ordinary-request timing releases earlier but may rebuild the prompt cache more often. Same-route checkpoints retain the existing prefix/tools and do not attach an image twice. Missing selected images are supplied explicitly. No checkpoint tool calls are executed.
+
+Defaults: current provider/model, 8,192 output tokens including reasoning, 24,000 checkpoint characters, at most four images per checkpoint and zero explicitly pinned recent images. All are editable. Set a recent-image retention count when continued visual comparison is needed. Compaction processes further eligible batches before its summary; ordinary requests leave remaining images for a later checkpoint. Failed image occurrences are not repeatedly retried every request; reread the image or toggle/reconfigure the option to retry.
 
 Descriptions are a lossy substitute for visual data, and description generation adds inference. A completed checkpoint establishes that linked text exists, not that it preserves every useful detail. This feature does not guarantee unchanged task quality or faster execution. Compaction reasoning and retained-history targets are separate policies.
 

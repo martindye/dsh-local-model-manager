@@ -1,11 +1,11 @@
 /* DSH browser contribution, using its module table; no separate build required. */
 window.__ModuleLoader__.load({
-  id: '@martin/dsh-local-model-manager',
+  id: '@martindye/dsh-local-model-manager',
   factory: (require) => {
     const React = require('react')
     const h = React.createElement
     const NS = 'martin.localModelManager'
-    const PACKAGE = '@martin/dsh-local-model-manager'
+    const PACKAGE = '@martindye/dsh-local-model-manager'
     const ENTRY = 'local-model-manager'
     const en = {
       "backendSection": "Backend and connection",
@@ -21,6 +21,9 @@ window.__ModuleLoader__.load({
       "targetPort": "Server port",
       "targetProtocol": "Connection protocol",
       "launchSection": "Launch configuration",
+      "advancedLaunch": "Advanced launch settings",
+      "descriptionSettings": "Description settings",
+      "outputSection": "Output and compaction",
       "manageServer": "Manage server startup and shutdown",
       "startScript": "Startup script",
       "stopScript": "Shutdown script",
@@ -105,6 +108,9 @@ window.__ModuleLoader__.load({
       "targetPort": "服务器端口",
       "targetProtocol": "连接协议",
       "launchSection": "启动配置",
+      "advancedLaunch": "高级启动设置",
+      "descriptionSettings": "描述设置",
+      "outputSection": "输出与上下文压缩",
       "manageServer": "管理服务器启动和关闭",
       "startScript": "启动脚本",
       "stopScript": "关闭脚本",
@@ -176,6 +182,39 @@ window.__ModuleLoader__.load({
       failed: '无法保存。显示的是已接受的设置，请重试。',
     }
 
+    // Scoped styles travel with the browser bundle; no host build or global CSS is required.
+    const styles = `
+      .lmm-options { container:lmm-options / inline-size; width:100%; max-width:960px; min-width:0; color:var(--dsw-alias-label-primary,inherit); font-size:14px; line-height:1.5; }
+      .lmm-options, .lmm-options * { box-sizing:border-box; }
+      .lmm-options h3 { margin:0 0 8px; font-size:18px; font-weight:600; }
+      .lmm-options h4 { margin:0; font-size:15px; font-weight:600; }
+      .lmm-section { display:grid; gap:16px; min-width:0; padding:24px 0; border-bottom:1px solid var(--dsw-alias-border-l3,#ddd); }
+      .lmm-section:last-of-type { border-bottom:0; }
+      .lmm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; min-width:0; }
+      .lmm-connection { grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,.7fr); }
+      .lmm-field { display:grid; align-content:start; gap:6px; min-width:0; margin:0; }
+      .lmm-field--wide { grid-column:1 / -1; }
+      .lmm-field > span { font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+      .lmm-control { display:block; width:100%; min-width:0; min-height:40px; margin:0; padding:9px 11px; border:1px solid var(--dsw-alias-border-l4,#ccc); border-radius:8px; background:var(--dsw-alias-bg-layer-1,Canvas); color:var(--dsw-alias-label-primary,CanvasText); font:inherit; line-height:1.4; }
+      select.lmm-control { padding-right:28px; }
+      textarea.lmm-control { min-height:120px; max-height:480px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; line-height:1.65; tab-size:2; }
+      .lmm-control:focus-visible, .lmm-toggle input:focus-visible, .lmm-advanced > summary:focus-visible { outline:2px solid var(--dsw-alias-button-primary-fill,#3b6ef5); outline-offset:2px; }
+      .lmm-control:disabled { opacity:.6; cursor:not-allowed; }
+      .lmm-toggle { display:flex; align-items:flex-start; gap:10px; min-width:0; margin:0; cursor:pointer; }
+      .lmm-toggle input { flex:none; width:17px; height:17px; margin:2px 0 0; accent-color:var(--dsw-alias-button-primary-fill,#3b6ef5); }
+      .lmm-toggle span { min-width:0; overflow-wrap:anywhere; }
+      .lmm-toggle:has(input:disabled) { opacity:.6; cursor:not-allowed; }
+      .lmm-setting { display:grid; gap:6px; min-width:0; }
+      .lmm-help { margin:0; max-width:85ch; font-size:13px; line-height:1.6; color:var(--dsw-alias-label-tertiary,#6b7280); overflow-wrap:anywhere; }
+      .lmm-advanced { min-width:0; padding:14px 16px; border:1px solid var(--dsw-alias-border-l3,#ddd); border-radius:10px; }
+      .lmm-advanced > summary { cursor:pointer; font-weight:500; }
+      .lmm-advanced[open] > summary { margin-bottom:18px; }
+      .lmm-advanced > .lmm-grid + .lmm-help { margin-top:16px; }
+      .lmm-notice { margin:16px 0 0; font-size:13px; overflow-wrap:anywhere; }
+      @media (max-width:640px) { .lmm-grid { grid-template-columns:minmax(0,1fr); } .lmm-section { padding:20px 0; } .lmm-advanced { padding:12px; } }
+      @container lmm-options (max-width:600px) { .lmm-grid { grid-template-columns:minmax(0,1fr); } }
+    `
+
     function LaunchOptions({ launchForm: form, backends, t, view }) {
       const state = React.useSyncExternalStore(
         (listener) => form.subscribe(listener),
@@ -204,18 +243,18 @@ window.__ModuleLoader__.load({
         }
       }
       const toggle = (label, checked, field, invert = false) => h('label', {
-        key: field, style: { display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0' },
+        key: field, className: 'lmm-toggle',
       }, h('input', {
-        type: 'checkbox', checked, disabled: disabled || (field === 'disableCudaGraphs' && !cuda) || (field === 'imageAwareRetention' && !backend?.capabilities?.imagePricing) || (field === 'pngImageCompatibility' && !backend?.capabilities?.pngCompatibility) || (field === 'dynamicOutputTokens' && !backend?.capabilities?.tokenCount), 'aria-describedby': invert
+        type: 'checkbox', name: field, checked, disabled: disabled || (field === 'disableCudaGraphs' && !cuda) || (field === 'imageAwareRetention' && !backend?.capabilities?.imagePricing) || (field === 'pngImageCompatibility' && !backend?.capabilities?.pngCompatibility) || (field === 'dynamicOutputTokens' && !backend?.capabilities?.tokenCount), 'aria-describedby': invert
           ? 'local-model-manager-graphs-status local-model-manager-graphs-detail local-model-manager-applies'
           : field === 'offloadDescribedImages' ? 'local-model-manager-image-applies'
             : ['dynamicOutputTokens', 'compactWithoutThinking', 'compactionTenPercent', 'pngImageCompatibility','imageAwareRetention','automaticImageDescriptions','cacheAwarePruning','minimumPruneSavings','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageRetentionCount','imageReleaseTiming'].includes(field) ? 'local-model-manager-dynamic-applies' : 'local-model-manager-applies',
         onChange: (event) => { if ((field === 'disableCudaGraphs' && !cuda) || (['imageAwareRetention','pngImageCompatibility','dynamicOutputTokens'].includes(field) && !backend?.capabilities?.[{imageAwareRetention:'imagePricing',pngImageCompatibility:'pngCompatibility',dynamicOutputTokens:'tokenCount'}[field]])) return; return save(field, invert ? !event.target.checked : event.target.checked) },
-      }), t(label))
+      }), h('span',null,t(label)))
       const number = (label, field, fallback, min) => h('label', {
-        key: field, style: { display: 'flex', alignItems: 'center', gap: '0.6rem', padding: '0.5rem 0' },
-      }, t(label), h('input', {
-        type: 'number', min, max: Number.MAX_SAFE_INTEGER, step: 1, disabled,
+        key: field, className: 'lmm-field',
+      }, h('span',null,t(label)), h('input', {
+        type: 'number', name: field, className: 'lmm-control', min, max: Number.MAX_SAFE_INTEGER, step: 1, disabled,
         key: `${field}:${state.value?.[field] ?? fallback}`,
         defaultValue: state.value?.[field] ?? fallback,
         'aria-describedby': 'local-model-manager-dynamic-applies',
@@ -228,8 +267,8 @@ window.__ModuleLoader__.load({
         },
         onKeyDown: event => { if (event.key === 'Enter') event.currentTarget.blur() },
       }))
-      const input = (field, jsonType) => h('label', { key: field }, t(field), h(jsonType ? 'textarea' : 'input', {
-        type: 'text', disabled, key: `${field}:${JSON.stringify(state.value?.[field])}`,
+      const input = (field, jsonType) => h('label', { key: field, className: `lmm-field${jsonType || /Script$|Path$|Cwd$/.test(field) ? ' lmm-field--wide' : ''}` }, h('span',null,t(field)), h(jsonType ? 'textarea' : 'input', {
+        type: jsonType ? undefined : 'text', name: field, className: 'lmm-control', rows: jsonType ? 5 : undefined, spellCheck: false, disabled, key: `${field}:${JSON.stringify(state.value?.[field])}`,
         defaultValue: jsonType ? JSON.stringify(state.value?.[field] ?? (jsonType === 'array' ? [] : {}), null, 2) : state.value?.[field] ?? '',
         onBlur: async event => {
           const node=event.currentTarget; let parsed=node.value
@@ -238,58 +277,74 @@ window.__ModuleLoader__.load({
           node.value=jsonType ? JSON.stringify(form.getSnapshot().value?.[field] ?? (jsonType==='array'?[]:{}),null,2) : form.getSnapshot().value?.[field] ?? ''
         },
       }))
-      const select = (field, choices, fallback) => h('label',{key:field},t(field),h('select',{
-        value:state.value?.[field]??fallback,disabled,onChange:event=>save(field,event.target.value),
+      const select = (field, choices, fallback) => h('label',{key:field,className:'lmm-field'},h('span',null,t(field)),h('select',{
+        name:field,className:'lmm-control',value:state.value?.[field]??fallback,disabled,onChange:event=>save(field,event.target.value),
       },...choices.map(([id,label])=>h('option',{key:id,value:id},label))))
-      return h('section', { 'aria-label': t('title') },
+      const help = (key,id) => h('p',{className:'lmm-help',id},t(key))
+      const setting = (...children) => h('div',{className:'lmm-setting'},...children)
+      return h('section', { className:'lmm-options', 'aria-label': t('title') },
+        h('style',null,styles),
         h('h3', null, t('title')),
+        h('div',{className:'lmm-section'},
         h('h4',null,t('backendSection')),
+        h('div',{className:'lmm-grid'},
         select('backend',[...descriptors.map(x=>[x.id,x.id==='external'?t('external'):x.label]),...(!backend?[[state.value?.backend,t('missingBackend')]]:[])],'external'),
-        select('acceleration',['auto','cuda','cpu','other'].map(x=>[x,t(x)]),'auto'),
+        select('acceleration',['auto','cuda','cpu','other'].map(x=>[x,t(x)]),'auto')),
+        h('div',{className:'lmm-grid lmm-connection'},
         select('targetProtocol',['http:','https:'].map(x=>[x,t(x)]),'http:'),
-        input('targetHost'),number('targetPort','targetPort',8080,1),
+        input('targetHost'),number('targetPort','targetPort',8080,1))),
+        h('div',{className:'lmm-section'},
         h('h4',null,t('launchSection')),
         toggle('manageServer',state.value?.manageServer===true,'manageServer'),
-        ...['startScript','stopScript','startCommand','stopCommand','commandCwd','terminalCommand','modelPath','projectorPath','servedModel','defaultModel'].map(x=>input(x)),
+        h('div',{className:'lmm-grid'},input('startScript'),input('stopScript'),number('defaultContextSize','defaultContextSize',8192,1)),
+        h('details',{className:'lmm-advanced'},h('summary',null,t('advancedLaunch')),
+        h('div',{className:'lmm-grid'},
+        ...['startCommand','stopCommand','commandCwd','terminalCommand','modelPath','projectorPath','servedModel','defaultModel'].map(x=>input(x)),
         ...['startArgs','stopArgs','terminalArgs'].map(x=>input(x,'array')),
-        ...['modelContexts','modelProfiles'].map(x=>input(x,'object')),
-        number('defaultContextSize','defaultContextSize',8192,1),
-        h('p',null,t('launchHelp')),
+        ...['modelContexts','modelProfiles'].map(x=>input(x,'object'))),help('launchHelp')),
+        setting(
         toggle('graphs', state.value?.disableCudaGraphs !== true, 'disableCudaGraphs', true),
-        h('p', { id: 'local-model-manager-graphs-status' }, h('strong', null, t('graphsStatus'))),
-        h('p', { id: 'local-model-manager-graphs-detail' }, t('graphsDetail')),
+        help('graphsStatus','local-model-manager-graphs-status'),
+        help('graphsDetail','local-model-manager-graphs-detail')),
         toggle('console', state.value?.openConsole !== false, 'openConsole'),
-        h('p', { id: 'local-model-manager-applies' }, t('applies')),
+        help('applies','local-model-manager-applies')),
+        h('div',{className:'lmm-section'},
         h('h4',null,t('imageSection')),
+        setting(
         toggle('imageOffload', state.value?.offloadDescribedImages === true, 'offloadDescribedImages'),
-        h('p', null, t('imageOffloadDetail')),
-        h('p', { id: 'local-model-manager-image-applies' }, t('imageOffloadApplies')),
+        help('imageOffloadDetail'),help('imageOffloadApplies','local-model-manager-image-applies')),
         toggle('imageAwareRetention',state.value?.imageAwareRetention===true,'imageAwareRetention'),
+        setting(
         toggle('automaticImageDescriptions',state.value?.automaticImageDescriptions===true,'automaticImageDescriptions'),
-        h('p',null,t('automaticDetail')),
+        help('automaticDetail')),
+        h('details',{className:'lmm-advanced'},h('summary',null,t('descriptionSettings')),
+        h('div',{className:'lmm-grid'},
         input('imageDescriptionProvider'),input('imageDescriptionModel'),
         select('imageReleaseTiming',['compaction','immediate'].map(x=>[x,t(x)]),'compaction'),
         number('imageDescriptionMaxTokens','imageDescriptionMaxTokens',8192,1),
         number('imageDescriptionMaxChars','imageDescriptionMaxChars',24000,1),
         number('imageDescriptionBatchSize','imageDescriptionBatchSize',4,1),
-        number('imageRetentionCount','imageRetentionCount',0,0),
-        h('p',null,t('retentionHelp')),
-        toggle('cacheAwarePruning',state.value?.cacheAwarePruning===true,'cacheAwarePruning'),
-        number('minimumPruneSavings','minimumPruneSavings',8192,1),
-        h('p',null,t('pruneHelp')),
+        number('imageRetentionCount','imageRetentionCount',0,0)),help('retentionHelp')),
+        setting(toggle('pngCompatibility', state.value?.pngImageCompatibility === true, 'pngImageCompatibility'),help('pngCompatibilityDetail'))),
+        h('div',{className:'lmm-section'},
+        h('h4',null,t('outputSection')),
+        setting(
         toggle('dynamicOutput', state.value?.dynamicOutputTokens === true, 'dynamicOutputTokens'),
-        h('p', null, t('dynamicOutputDetail')),
+        help('dynamicOutputDetail')),
+        h('div',{className:'lmm-grid'},
         number('outputReserve', 'outputTokenReserve', 8192, 0),
-        number('outputCeiling', 'outputTokenCeiling', 65536, 1),
-        h('p', { id: 'local-model-manager-dynamic-applies' }, t('dynamicApplies')),
+        number('outputCeiling', 'outputTokenCeiling', 65536, 1)),
+        help('dynamicApplies','local-model-manager-dynamic-applies'),
+        setting(
         toggle('compactWithoutThinking', state.value?.compactWithoutThinking === true, 'compactWithoutThinking'),
-        h('p', null, t('compactWithoutThinkingDetail')),
+        help('compactWithoutThinkingDetail')),
+        setting(
         toggle('compactionTenPercent', state.value?.compactionTenPercent === true, 'compactionTenPercent'),
-        h('p', null, t('compactionTenPercentDetail')),
-        toggle('pngCompatibility', state.value?.pngImageCompatibility === true, 'pngImageCompatibility'),
-        h('p', null, t('pngCompatibilityDetail')),
-        !state.writable && h('p', null, t('readOnly')),
-        notice && h('p', { role: notice === 'failed' ? 'alert' : 'status', 'aria-live': 'polite' }, t(notice)),
+        help('compactionTenPercentDetail')),
+        setting(toggle('cacheAwarePruning',state.value?.cacheAwarePruning===true,'cacheAwarePruning'),help('pruneHelp')),
+        h('div',{className:'lmm-grid'},number('minimumPruneSavings','minimumPruneSavings',8192,1))),
+        !state.writable && h('p', {className:'lmm-notice'}, t('readOnly')),
+        notice && h('p', { className:'lmm-notice', role: notice === 'failed' ? 'alert' : 'status', 'aria-live': 'polite' }, t(notice)),
       )
     }
 

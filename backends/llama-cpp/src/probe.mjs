@@ -43,6 +43,9 @@ export async function probeServer(config, onProps) {
     running: true,
     nCtx: Number.isSafeInteger(rawContext) && rawContext > 0 ? rawContext : null,
     modelIds: Array.isArray(models.json?.data) ? models.json.data.map(model => model.id).filter(id => typeof id === 'string') : [],
+    // /props constructs fresh sampling defaults, so its speculative.types can
+    // say "none" even after an MTP context loaded. Managed launch identities
+    // track mode changes; this endpoint only authoritatively reports capacity.
   }
 }
 

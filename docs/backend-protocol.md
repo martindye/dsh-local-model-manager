@@ -32,3 +32,9 @@ Capability keys are `context`, `tokenCount`, `imagePricing`, `cudaGraphs` and `p
 A backend with a browser contribution publishes the same descriptive capabilities through `model-manager/backend-descriptors`, receiving `{ add(descriptor) }`. It emits `model-manager/backends-updated` when installed or removed. These UI descriptors do not authorize backend operations; the host registry remains authoritative. Backend and acceleration choices control whether CUDA controls are usable. Selecting CUDA describes the installed server build; it does not install or select that build.
 
 The generic proxy currently fronts `/v1/*` over configurable HTTP or HTTPS. A backend speaking another generation protocol needs its own transport/adaptation; changing its startup command alone does not make that API compatible.
+
+## Optional context planning (manager 0.7+)
+
+`prepareModelRequest(request, {signal, log})` returns `contextSize`, no larger than the base configured capacity, and optional `configurationKey`, `launchKey`, `requireManagedLaunch`, and opaque `launch`. The manager passes the latter to `launchEnvironment` as `config.backendLaunch` and does not interpret engine fields. Probe configuration keys detect a different running mode; launch keys detect changed launch settings even when rounded contexts agree. Require-managed-launch prevents adopting an unverified foreign process. Replacement launch validation precedes stopping a healthy server.
+
+An optional `state()` returns public diagnostics under `backendPolicy` on proxy `/health`. Capacity policies flow through prepared calls, exact metadata and catalogue lookups for explicitly configured local routes. Other providers are unaffected. Planning failures are not turned into invented estimates.
