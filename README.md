@@ -1,6 +1,6 @@
 # Image checkpoint and compaction fix
 
-Isolated snapshot of the local model manager and llama.cpp backend from 28 November 2026. Manager 0.7.1 was applied on 29 November after Martin explicitly requested that Qwen be paused. The host restarted successfully and Qwen's goal remains paused. The npm archive is staged, awaiting account approval.
+Isolated snapshot of the local model manager and llama.cpp backend from 28 November 2026. Manager 0.7.1 was applied and published on 29 November after Martin explicitly requested that Qwen be paused. The host restarted successfully and Qwen's goal remains paused. The public npm archive's SHA-1 and integrity match the reviewed release receipt.
 
 The baseline source hashes are recorded in `baseline-files.json`. The focused existing image, cache-pruning and compaction-reasoning tests were copied from the development checkout. Run `npm test` here; no model inference, downloads, installation or live-server requests are involved.
 

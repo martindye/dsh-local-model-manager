@@ -1,6 +1,6 @@
 # Deferred compaction fix
 
-Prepared on 28 November 2026. Updated 29 November: manager 0.7.1 is applied locally; the npm archive is staged and awaiting account approval. The canonical source repository is synchronised and pushed.
+Prepared on 28 November 2026. Updated 29 November: manager 0.7.1 is applied locally and published on npm with the latest tag. The canonical source repository is synchronised, pushed and tagged v0.7.1. Qwen remains paused.
 
 The isolated manager package is version 0.7.1, with matching release notes. The public registry listed 0.7.0 as its latest release when the version was prepared. No backend version change is needed.
 
@@ -24,6 +24,6 @@ Martin explicitly requested pausing Qwen, applying the fix, publication and repo
 
 The 4 changed manager files were checked against the original baseline, backed up, and copied into `C:/Users/press/.dsh/local-plugins/model-management/2026-11-14-calculated/packages/manager`. Backup: `C:/Users/press/.dsh/backups/model-manager-0.7.1-20261129`. A temporary scheduled task ran the established logged restart with hidden launch windows; the task was removed after completion. The manager proxy's health endpoint returned HTTP 200. No profile or harness source was changed. No model inference was requested during verification; the model backend will be started by the manager when work is explicitly resumed.
 
-The archive `martindye-dsh-local-model-manager-0.7.1.tgz` passed a publication dry run and was staged with npm ID `047af7ff-bd2a-405e-8ac0-0910237c058b`, access public and tag latest. Its SHA-1 is `8108b058493c783fccc0be600a46a927467357c6`; `artifacts/pack-receipt.json` records the package contents and integrity. Final npm approval requires the account's 2FA. Browser-control tools failed to initialise, so Martin was asked to approve the staged package. It must not be reported as published until registry verification succeeds.
+The archive `martindye-dsh-local-model-manager-0.7.1.tgz` passed a publication dry run and was staged with npm ID `047af7ff-bd2a-405e-8ac0-0910237c058b`, access public and tag latest. Browser-control tools failed to initialise, so Martin was asked to complete the account approval. Subsequent registry verification confirmed that 0.7.1 is public and tagged latest. Its SHA-1 `8108b058493c783fccc0be600a46a927467357c6` and full SHA-512 integrity match `artifacts/pack-receipt.json` exactly.
 
 The canonical repository's older local development work was preserved in `archive/before-0.7.1-sync-20261129` before synchronising the released source files and updating its lockfiles. Its source package matched the staged archive exactly before Git checkout line-ending conversion. All 127 tests passed, including the real DSH compaction regressions. Canonical main commit `d1a8da3` is pushed to `martindye/dsh-local-model-manager`; the backend source is in that same repository and needed no new npm version. No unrelated repository requires this fix.
