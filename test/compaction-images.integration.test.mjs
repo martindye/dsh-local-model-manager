@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -7,6 +7,7 @@ import { test as nodeTest } from 'node:test'
 import { installAutomaticImages, retainedImages } from '../src/automatic-images.mjs'
 import { installCompactionReasoning } from '../src/compaction-reasoning.mjs'
 import { createCompactionBudgetRegistry } from '../src/compaction-budget.mjs'
+import { installCompactionPressure } from '../src/compaction-pressure.mjs'
 
 // Import the built harness without changing its files or starting an application.
 const harness = process.env.DSH_HARNESS_ROOT || fileURLToPath(new URL('../../deepseek-harness/', import.meta.url))
@@ -29,7 +30,7 @@ const [
   load('@deepseek-ai/dsh-compaction-image-offload/projection'),
 ])
 
-async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false } = {}) {
+async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false, isolated = false } = {}) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
   new LlmRuntime(ctx)
@@ -47,7 +48,7 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
 
   class ScriptedVisionAdapter extends LlmAdapter {
     async resolveModel(provider, model) {
-      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow: 6000 } }
+      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow: 6000 }, reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'low', name: 'Low' }] } }
     }
     async * stream(options) {
       options.signal?.throwIfAborted()
@@ -63,8 +64,8 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
         text = response?.text ?? text
       } else {
         summaryCount++
-        await behaviour.summary?.({ session, options, summaryCount })
-        text = 'Checkpoint: continue the requested frame analysis; preserve the saved visual observations.'
+        const response = await behaviour.summary?.({ session, options, summaryCount })
+        text = response?.text ?? 'Checkpoint: continue the requested frame analysis; preserve the saved visual observations.'
       }
       yield { type: 'block-start', index: 0, blockType: 'text' }
       yield { type: 'block-end', index: 0, block: { type: 'text', text } }
@@ -72,10 +73,13 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
     }
   }
   ctx.llm.registerAdapter(['fixture'], new ScriptedVisionAdapter())
-  const compact = new BasicCompactionEngine(ctx, {
+  let compact
+  const makeEngine = child => { compact = new BasicCompactionEngine(child, {
     auto: false, thresholdRatio: 0.5, headroomTokens: 0, maxTokens: 1000,
     retainTokens: 500, compactionRetries: 0,
-  })
+  }) }
+  if (isolated) await ctx.isolate('compaction').plugin(makeEngine)
+  else makeEngine(ctx)
   const controller = new AbortController()
   session = ctx.sessions.create(SessionId('image-compaction-fixture'))
   for (let turn = 1; turn <= 6; turn++) {
@@ -106,7 +110,7 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
     session.append('turn/end', { turn, reason: { kind: 'completed' } })
   }
   session.append('turn/start', { turn: 7 })
-  const agent = { session, options: { provider: 'fixture', model: 'vision' } }
+  const agent = { ctx, session, options: { provider: 'fixture', model: 'vision' } }
   if (tenPercent) installCompactionReasoning(ctx, { compactionTenPercent: true }, message => logs.push(message), budgets)
   imageFiber = await ctx.plugin(child => {
     installAutomaticImages(child, settings, message => logs.push(message), budgets)
@@ -119,6 +123,78 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
     get summaryCount() { return summaryCount },
   }
 }
+
+nodeTest('live Qwen: two visual checkpoints release in order and one real summary completes', {
+  skip: !process.env.DSH_LIVE_IMAGE && 'Set DSH_LIVE_IMAGE after deliberately starting an idle local server',
+}, async t => {
+  const image = 'data:image/png;base64,' + readFileSync(process.env.DSH_LIVE_IMAGE).toString('base64')
+  const timings = []
+  const generate = async ({ options }) => {
+    const start = Date.now()
+    const description = options.messages.at(-1)?.content[0]?.text?.startsWith('[DSH image checkpoint ')
+    if (description) assert.equal(options.reasoningEffort, 'off')
+    const messages = options.messages.map(message => ({ role: message.role, content: message.content.flatMap(block =>
+      block.type === 'text' ? [{ type: 'text', text: block.text }]
+        : block.type === 'image' && !block.offloaded ? [{ type: 'image_url', image_url: { url: image } }] : []) }))
+    if (options.system) messages.unshift({ role: 'system', content: options.system })
+    const response = await fetch('http://127.0.0.1:8081/v1/chat/completions', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, signal: options.signal,
+      body: JSON.stringify({ model: 'qwen3.8-27B-Q6-small', messages, max_tokens: options.maxTokens,
+        stream: false, temperature: 0, chat_template_kwargs: { enable_thinking: false } }),
+    })
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.equal(result.choices[0].finish_reason, 'stop')
+    timings.push({ stage: description ? 'image-description' : 'summary', ms: Date.now() - start,
+      promptTokens: result.usage.prompt_tokens, outputTokens: result.usage.completion_tokens })
+    return { text: result.choices[0].message.content }
+  }
+  const f = await fixture(t, { imageCount: 2, config: { imageDescriptionBatchSize: 1 }, behaviour: {
+    description: async payload => {
+      assert.equal(retainedImages(payload.session).length, 3 - payload.descriptionCount)
+      return generate(payload)
+    }, summary: generate,
+  } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 2)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(retainedImages(f.session).length, 0)
+  const ends = f.session.snapshotEvents().filter(e => e.type === 'compaction/end')
+  assert.equal(ends.length, 1)
+  assert.equal(ends[0].data.error, undefined)
+  t.diagnostic(JSON.stringify(timings))
+})
+
+test('each successful single-image checkpoint is offloaded before the next image is described', async t => {
+  let starts = 0
+  const f = await fixture(t, { imageCount: 6, config: { imageDescriptionBatchSize: 1 }, behaviour: {
+    description: ({ session }) => {
+      assert.equal(retainedImages(session).length, 6 - starts++)
+      const events = session.snapshotEvents()
+      assert.equal(events.filter(e => e.type === 'image/offload').length, starts - 1)
+    },
+  } })
+  assert.ok(await f.run())
+  assert.equal(f.descriptionCount, 6)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(retainedImages(f.session).length, 0)
+  assert.equal(f.session.snapshotEvents().filter(e => e.type === 'compaction/start').length, 1)
+})
+
+test('precise pressure mounts on the real scoped core service and bypasses old early pressure', async t => {
+  const f = await fixture(t, { imageCount: 0, isolated: true })
+  assert.equal(f.ctx.get('compaction'), undefined, 'preset isolates compaction below the agent context')
+  await f.ctx.plugin(child => installCompactionPressure(child, {
+    preciseCompactionBudget: true, dynamicOutputTokens: true, compactionReplyTokens: 512, outputTokenReserve: 256,
+  }, () => {}, f.budgets, { routeFor: () => true }))
+  await f.ctx.waterfall('agent/pre-step', { agent: f.agent, signal: f.controller.signal }, async () => undefined)
+  const originalMeter = f.ctx.tokenMeter.measure.bind(f.ctx.tokenMeter)
+  f.ctx.tokenMeter.measure = (...args) => ({ ...originalMeter(...args), totalTokens: 4500 })
+  assert.equal(await f.run(), null)
+  assert.equal(f.summaryCount, 0)
+  assert.equal(f.budgets.status().plans[0].thresholdTokens, 5232)
+  f.ctx.tokenMeter.measure = originalMeter
+})
 
 test('manual compaction also refreshes its selected span before producing one summary', async t => {
   const f = await fixture(t, { imageCount: 2 })

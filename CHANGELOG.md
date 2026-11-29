@@ -1,3 +1,9 @@
+# 0.7.2
+
+- Plan automatic compaction using live context, a useful reply budget and a single shared reserve; admit final requests with native token counting and standard overflow errors.
+- Bound image checkpoint work, disable supported reasoning, and release each described image before the next checkpoint.
+- Expose separate image-description and summary stages for the model dial.
+
 # Changelog
 
 ## 0.7.1 — 2026-11-28

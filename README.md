@@ -4,7 +4,7 @@ Engine-specific context planning belongs to backend plugins. The manager keeps p
 
 Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
 
-Version 0.7.1 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Version 0.7.2 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 
@@ -30,6 +30,10 @@ Descriptions are a lossy substitute for visual data, and description generation 
 
 ## Output and compaction policies
 
+**Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The trigger is the backend's live context capacity minus the minimum useful reply (4,096 tokens by default) and one shared safety reserve (8,192). With 128,512 tokens this is 116,224 tokens, or 90.44%. The pre-step gate uses DSH's calibrated token meter, including backend image pricing; native counting checks the final rendered request and routes insufficient space through normal context-overflow recovery. Manual compaction and core retention/stability checks remain in charge. This avoids reserving both the static 20,000-token model maximum and a separate 16,384-token core margin before a dynamically sized reply.
+
+Image checkpoints now default to 1 image, 2,048 output tokens, 4,000 characters and a 60-second deadline. Each request includes only selected images and a bounded task hint, with tools and full chat history removed. Reasoning is disabled when the model advertises that option. Each completed description is saved and its image offloaded before the next image request. Failed or cancelled descriptions keep their visual data. The manager health endpoint identifies image-description and summary stages separately for compatible dials.
+
 Dynamic output budgeting defaults OFF and requires a native-count-capable backend. It uses min(configured ceiling, usable context minus exact prompt tokens minus safety reserve). Default reserve: 8,192; ceiling: 65,536. Unsupported or failed counting retains the configured output limit. Token counting does not resize preallocated KV memory.
 
 The optional flat 10% compaction output budget preserves reasoning and exempts only compaction from the ordinary reserve/ceiling. The independent summarise-without-reasoning option requests OFF only when the selected model advertises it. Automatic image description calls have their own protected output cap and never inherit the compaction exception.
@@ -43,3 +47,5 @@ The manager imports no llama.cpp engine implementation. Backend registration is 
 The original Windows/Qwen/TurboQuant installation is migrated through explicit profile values; its weights, context, reasoning and launcher stay installation choices. Earlier hardware measurements remain historical evidence in docs/cuda-graphs.md, not universal performance promises.
 
 Run `npm test` from the source checkout. Tests use scripted providers, real DSH/Cordis composition checks and CPU-only fixture processes. The two npm packages are prepared for separate publication; publication itself is not automatic.
+
+The pressure gate also discovers preset-isolated compaction services through the Cordis registry. Tests reproduce that deployed layout. The optional native M-RoPE warning backport is recorded under docs/mrope-warning.patch; it is an engine rebuild, separate from the npm JavaScript release.

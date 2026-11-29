@@ -11,6 +11,7 @@ export function outputPreferences(config) {
     reserve: value(config, 'outputTokenReserve'),
     ceiling: value(config, 'outputTokenCeiling'),
     timeout: value(config, 'tokenCountTimeoutMs'),
+    minimumReply: value(config, 'preciseCompactionBudget') === true ? value(config, 'compactionReplyTokens') : null,
   }
 }
 
@@ -43,6 +44,9 @@ export async function dynamicOutputBody(body, preferences, contextSize, target, 
   }
   signal?.throwIfAborted()
   const allowance = Math.min(ceiling, contextSize - promptTokens - reserve)
+  if (Number.isSafeInteger(preferences.minimumReply) && allowance < preferences.minimumReply) {
+    throw new Error(`context window exceeded: prompt ${promptTokens} plus reply budget ${preferences.minimumReply} and safety reserve ${reserve} exceeds ${contextSize} tokens`)
+  }
   if (allowance < 1) {
     throw new Error(`context window exceeded: prompt ${promptTokens} plus safety reserve ${reserve} leaves no output room in ${contextSize} tokens`)
   }

@@ -129,7 +129,7 @@ test('real proxy: compaction bypasses reserve/ceiling even when cap equals norma
   await send(ordinary); assert.equal(generated[1].max_tokens, 11000)
   tokens = 180001
   const overflow = await send(wire(20000))
-  assert.equal(overflow.status, 504); assert.match(overflow.text, /context window exceeded/)
+  assert.equal(overflow.status, 400); assert.match(overflow.text, /context window exceeded/)
   assert.equal(generated.length, 2, 'over-capacity request must not generate')
   tokens = 180000; dynamic = false
   await send(wire(20000)); assert.equal(generated[2].max_tokens, 20000)

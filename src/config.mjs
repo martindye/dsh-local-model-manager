@@ -28,14 +28,19 @@ export const DEFAULTS = {
   automaticImageDescriptions: false,
   imageDescriptionProvider: '',
   imageDescriptionModel: '',
-  imageDescriptionMaxTokens: 8192,
-  imageDescriptionMaxChars: 24000,
-  imageDescriptionBatchSize: 4,
+  imageDescriptionMaxTokens: 2048,
+  imageDescriptionMaxChars: 4000,
+  imageDescriptionBatchSize: 1,
+  imageDescriptionTimeoutMs: 60000,
+  imageDescriptionWithoutThinking: true,
+  imageDescriptionContextChars: 2048,
   imageReleaseTiming: 'compaction',
   imageRetentionCount: 0,
   cacheAwarePruning: false,
   minimumPruneSavings: 8192,
   dynamicOutputTokens: false,
+  preciseCompactionBudget: false,
+  compactionReplyTokens: 4096,
   compactWithoutThinking: false,
   compactionTenPercent: false,
   pngImageCompatibility: false,
@@ -68,6 +73,7 @@ fields.disableCudaGraphs = fields.disableCudaGraphs.volatile()
 fields.openConsole = fields.openConsole.volatile()
 fields.offloadDescribedImages = fields.offloadDescribedImages.volatile()
 for (const key of ['imageAwareRetention','automaticImageDescriptions','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageReleaseTiming','imageRetentionCount','cacheAwarePruning','minimumPruneSavings']) fields[key] = fields[key].volatile()
+for (const key of ['imageDescriptionTimeoutMs','imageDescriptionWithoutThinking','imageDescriptionContextChars','preciseCompactionBudget','compactionReplyTokens']) fields[key] = fields[key].volatile()
 fields.imageRetentionCount = Schema.number().min(0).step(1).default(0).volatile()
 fields.imageReleaseTiming = Schema.union(['immediate','compaction']).default('compaction').volatile()
 fields.targetProtocol = Schema.union(['http:','https:']).default('http:')

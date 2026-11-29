@@ -36,10 +36,12 @@ function parseBody(body) {
 
 function sendError(response, earlySse, message) {
   if (response.destroyed) return
-  const error = { error: { message, type: 'server_error' } }
+  const overflow = /context window exceeded/i.test(message)
+  const error = { error: { message, type: overflow ? 'invalid_request_error' : 'server_error',
+    ...overflow ? { code: 'context_length_exceeded' } : {} } }
   if (earlySse) response.end(`data: ${JSON.stringify(error)}\n\n`)
   else if (!response.headersSent) {
-    response.writeHead(504, { 'content-type': 'application/json' })
+    response.writeHead(overflow ? 400 : 504, { 'content-type': 'application/json' })
     response.end(JSON.stringify(error))
   } else response.end()
 }
@@ -78,7 +80,7 @@ export function createModelProxy(config = {}, dependencies = {}) {
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       let backendPolicy
       try{backendPolicy=(await getBackend(cfg)).state?.()}catch(error){backendPolicy={error:error.message}}
-      response.end(JSON.stringify({ ok: true, version: '0.7.0', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
+      response.end(JSON.stringify({ ok: true, version: '0.7.2', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, auxiliary: compactionBudgets.status(), backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
       return
     }
     if (url.pathname !== '/v1' && !url.pathname.startsWith('/v1/')) {

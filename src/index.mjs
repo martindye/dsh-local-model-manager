@@ -7,6 +7,7 @@ import { installImageOffload } from './image-offload.mjs'
 import { installCompactionReasoning } from './compaction-reasoning.mjs'
 import { installImageAccounting } from './image-accounting.mjs'
 import { installBackendContext } from './backend-context.mjs'
+import { installCompactionPressure } from './compaction-pressure.mjs'
 
 export { Config } from './config.mjs'
 export const name = 'local-model-manager'
@@ -15,6 +16,7 @@ export const name = 'local-model-manager'
 export function apply(ctx, config = {}) {
   const getBackend = createBackendResolver(ctx, config)
   const proxy = createModelProxy(config, { getBackend })
+  ctx?.inject?.(['llm', 'agents'], child => { installCompactionPressure(child, config, proxy.log, proxy.compactionBudgets, { getBackend }) })
   ctx.on('model-manager/running-memory', request => { request.result = proxy.runningMemory() })
   ctx?.inject?.(['llm'],child=>{installBackendContext(child,config,{getBackend})})
   ctx?.inject?.(['tools', 'sessions'], child => installImageOffload(child, config, proxy.log))

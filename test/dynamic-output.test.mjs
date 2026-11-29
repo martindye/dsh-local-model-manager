@@ -33,6 +33,12 @@ test('both cap spellings and n_predict stay consistent; all other payload fields
   }
 })
 
+test('precise pressure and native admission share the useful reply floor', async () => {
+  const precise = { ...prefs, minimumReply: 4096 }
+  assert.equal(JSON.parse(await apply(precise, 116224, 128512)).max_tokens, 4096)
+  await assert.rejects(apply(precise, 116225, 128512), /context window exceeded/)
+})
+
 test('unsupported counting and unknown backend capacity preserve the configured limit', async () => {
   const logs = []
   const fail = () => { throw new Error('unsupported') }

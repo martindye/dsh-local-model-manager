@@ -1,6 +1,6 @@
 {
   "name": "@martindye/dsh-local-model-manager",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "DSH model policies, description-gated image release and pluggable local backend management.",
   "type": "module",
   "main": "src/index.mjs",
@@ -22,7 +22,9 @@
     "scripts/release-check.mjs",
     "docs/backend-protocol.md",
     "docs/portable-setup.md",
-    "docs/npm-release.md"
+    "docs/npm-release.md",
+    "docs/mrope-warning.patch",
+    "docs/verification-0.7.2.md"
   ],
   "dsh": {
     "client": {
