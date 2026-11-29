@@ -2,6 +2,10 @@
 
 Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
 
+## 0.7.3 — 2026-11-29
+
+Standardise the Changelog heading and release-date format. Correct historical npm publication dates, distinguish unpublished development history, and include the updated changelog in the published package and app details README.
+
 ## 0.7.2 — 2026-11-29
 
 - Plan automatic compaction using live context, a useful reply budget and a single shared reserve; admit final requests with native token counting and standard overflow errors.
