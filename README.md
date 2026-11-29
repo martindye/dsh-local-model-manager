@@ -1,7 +1,9 @@
 # Image checkpoint and compaction fix
 
-Isolated snapshot of the deployed local model manager and llama.cpp backend from 28 November 2026. The running plugin, web profile, harness checkout and model server are not deployment targets of this repository. No activation has been performed.
+Isolated snapshot of the local model manager and llama.cpp backend from 28 November 2026. Manager 0.7.1 was applied on 29 November after Martin explicitly requested that Qwen be paused. The host restarted successfully and Qwen's goal remains paused. The npm archive is staged, awaiting account approval.
 
 The baseline source hashes are recorded in `baseline-files.json`. The focused existing image, cache-pruning and compaction-reasoning tests were copied from the development checkout. Run `npm test` here; no model inference, downloads, installation or live-server requests are involved.
 
 The integration regression reads the already-built DSH packages from the sibling `deepseek-harness` checkout. Set `DSH_HARNESS_ROOT` when that checkout is elsewhere. It creates only in-memory sessions and scripted adapters.
+
+The canonical `dsh-local-model-manager` repository has been synchronised to manager 0.7.1 and its existing backend 0.3.0, with all 127 tests passing. Its main branch is pushed to GitHub. This separate checkout preserves the original baseline, fix commits and release receipt.

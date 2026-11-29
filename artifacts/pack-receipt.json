@@ -1,0 +1,166 @@
+[
+  {
+    "id": "@martindye/dsh-local-model-manager@0.7.1",
+    "name": "@martindye/dsh-local-model-manager",
+    "version": "0.7.1",
+    "size": 46042,
+    "unpackedSize": 144227,
+    "shasum": "8108b058493c783fccc0be600a46a927467357c6",
+    "integrity": "sha512-k83et2vOgq2TBlJAw414/kFyazOCiGJUoeaT4dNG1WHSD4AOEnSnrg07l6ZBb29yU3mfZiB3nBUaCLqaU1F95A==",
+    "filename": "martindye-dsh-local-model-manager-0.7.1.tgz",
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "size": 1307,
+        "mode": 420
+      },
+      {
+        "path": "LICENSE",
+        "size": 1067,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 7869,
+        "mode": 420
+      },
+      {
+        "path": "cordis.patch.yml",
+        "size": 163,
+        "mode": 420
+      },
+      {
+        "path": "docs/backend-protocol.md",
+        "size": 3944,
+        "mode": 420
+      },
+      {
+        "path": "docs/npm-release.md",
+        "size": 4016,
+        "mode": 420
+      },
+      {
+        "path": "docs/portable-setup.md",
+        "size": 2238,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 2007,
+        "mode": 420
+      },
+      {
+        "path": "scripts/release-check.mjs",
+        "size": 2342,
+        "mode": 420
+      },
+      {
+        "path": "src/automatic-images.mjs",
+        "size": 11858,
+        "mode": 420
+      },
+      {
+        "path": "src/backend-context.mjs",
+        "size": 2385,
+        "mode": 420
+      },
+      {
+        "path": "src/backend-request.mjs",
+        "size": 1000,
+        "mode": 420
+      },
+      {
+        "path": "src/backends.mjs",
+        "size": 2255,
+        "mode": 420
+      },
+      {
+        "path": "src/cache-pruning.mjs",
+        "size": 2298,
+        "mode": 420
+      },
+      {
+        "path": "src/client.js",
+        "size": 29443,
+        "mode": 420
+      },
+      {
+        "path": "src/compaction-budget.mjs",
+        "size": 2207,
+        "mode": 420
+      },
+      {
+        "path": "src/compaction-reasoning.mjs",
+        "size": 2783,
+        "mode": 420
+      },
+      {
+        "path": "src/config.mjs",
+        "size": 4928,
+        "mode": 420
+      },
+      {
+        "path": "src/dynamic-output.mjs",
+        "size": 2991,
+        "mode": 420
+      },
+      {
+        "path": "src/forward.mjs",
+        "size": 2969,
+        "mode": 420
+      },
+      {
+        "path": "src/image-accounting.mjs",
+        "size": 11991,
+        "mode": 420
+      },
+      {
+        "path": "src/image-offload.mjs",
+        "size": 8228,
+        "mode": 420
+      },
+      {
+        "path": "src/index.mjs",
+        "size": 1949,
+        "mode": 420
+      },
+      {
+        "path": "src/launch-command-visible.ps1",
+        "size": 1241,
+        "mode": 420
+      },
+      {
+        "path": "src/launch-visible.ps1",
+        "size": 795,
+        "mode": 420
+      },
+      {
+        "path": "src/launch.mjs",
+        "size": 6133,
+        "mode": 420
+      },
+      {
+        "path": "src/lifecycle.mjs",
+        "size": 9194,
+        "mode": 420
+      },
+      {
+        "path": "src/models.mjs",
+        "size": 2823,
+        "mode": 420
+      },
+      {
+        "path": "src/proxy.mjs",
+        "size": 11220,
+        "mode": 420
+      },
+      {
+        "path": "src/watch-log.ps1",
+        "size": 583,
+        "mode": 420
+      }
+    ],
+    "entryCount": 30,
+    "bundled": []
+  }
+]
