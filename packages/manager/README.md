@@ -49,3 +49,36 @@ The original Windows/Qwen/TurboQuant installation is migrated through explicit p
 Run `npm test` from the source checkout. Tests use scripted providers, real DSH/Cordis composition checks and CPU-only fixture processes. The two npm packages are prepared for separate publication; publication itself is not automatic.
 
 The pressure gate also discovers preset-isolated compaction services through the Cordis registry. Tests reproduce that deployed layout. The optional native M-RoPE warning backport is recorded under docs/mrope-warning.patch; it is an engine rebuild, separate from the npm JavaScript release.
+
+## Changelog
+
+Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
+
+### 0.7.2 — 2026-11-29
+
+- Plan automatic compaction using live context, a useful reply budget and a single shared reserve; admit final requests with native token counting and standard overflow errors.
+- Bound image checkpoint work, disable supported reasoning, and release each described image before the next checkpoint.
+- Expose separate image-description and summary stages for the model dial.
+
+### 0.7.1 — 2026-11-29
+
+Prepare automatic image descriptions without mutating a compaction snapshot. Commit descriptions and exact image releases through the existing summary-recovery seam, then replay and re-price before generating the summary. Process eligible image batches within one transaction, preserving recent-image retention, cancellation, protected output budgets and unrelated-history stability checks.
+
+### 0.7.0 — 2026-11-16
+
+First public npm release under @martindye.
+
+Delegate calculated context and opaque launch identity to engine policies. Remove MTP-specific settings and percentage sizing from the manager.
+
+
+### Development history
+
+#### 0.6.0 (unpublished)
+
+Optional embedded MTP decoding with 2 draft tokens and adjustable context retention, initially off. Aligns prepared calls, catalogue, compaction and output budgeting with the launch context; disabling restores configured capacity. GPU speed and memory calibration remain installation-specific.
+
+#### 0.5.0 — 2026-11-07 (unpublished)
+
+Separate backend capabilities, visible launch settings, description-gated automatic image release, independent native pricing and cache-aware pruning.
+
+Prepared for publication. Requires a compatible DSH build; tested structurally with DSH 0.1.7-rc.2 at revision 477b4f4205 and Node 24.19.0. Real-model quality and performance remain workload-dependent.
