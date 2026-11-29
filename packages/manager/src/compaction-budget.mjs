@@ -16,7 +16,15 @@ function key(model, cap, messages, auxiliary = false) {
  */
 export function createCompactionBudgetRegistry() {
   const active = new Map()
+  const plans = new Map()
   return {
+    setPlan(provider, model, plan) { plans.set(`${provider}/${model}`, { provider, model, ...plan }) },
+    status() {
+      const entries = [...active.values()].flatMap(values => [...values])
+      const entry = entries.find(value => value.kind === 'image-description') || entries.at(-1)
+      return { stage: entry ? entry.kind === 'image-description' ? 'image-description' : 'summary' : null,
+        maxTokens: entry?.maxTokens ?? null, plans: [...plans.values()].map(value => ({ ...value })) }
+    },
     register(options, contextWindow) {
       const id = key(options.model, options.maxTokens, options.messages)
       if (!id) return null

@@ -51,6 +51,7 @@ window.__ModuleLoader__.load({
       "imageDescriptionMaxTokens": "Description output budget (includes reasoning)",
       "imageDescriptionMaxChars": "Maximum saved checkpoint characters",
       "imageDescriptionBatchSize": "Maximum images per checkpoint",
+      imageDescriptionTimeoutMs: "Description timeout (ms)", imageDescriptionContextChars: "Task context characters", imageDescriptionWithoutThinking: "Describe images without reasoning", preciseCompactionBudget: "Calculate pressure from the useful reply budget", compactionReplyTokens: "Minimum useful reply tokens", preciseCompactionHelp: "Requires dynamic output. Delay automatic pressure until the live context minus the useful reply budget and one safety reserve. Native counting checks the final request; manual and overflow recovery remain available.",
       "imageRetentionCount": "Recent images to keep for comparison",
       "imageReleaseTiming": "Automatic checkpoint timing",
       "immediate": "Before ordinary requests",
@@ -138,6 +139,7 @@ window.__ModuleLoader__.load({
       "imageDescriptionMaxTokens": "描述输出预算（包含推理）",
       "imageDescriptionMaxChars": "保存描述的最大字符数",
       "imageDescriptionBatchSize": "每次描述的图片上限",
+      imageDescriptionTimeoutMs: "描述超时（毫秒）", imageDescriptionContextChars: "任务上下文字符数", imageDescriptionWithoutThinking: "描述图片时关闭推理", preciseCompactionBudget: "按有效回复预算计算压缩时机", compactionReplyTokens: "最小有效回复 token 数", preciseCompactionHelp: "需要动态输出。用实时上下文减去有效回复预算和一次安全预留计算压缩阈值。最终请求经过原生计数检查，手动压缩和溢出恢复保持可用。",
       "imageRetentionCount": "为比较保留的最新图片数",
       "imageReleaseTiming": "自动描述时机",
       "immediate": "普通请求之前",
@@ -234,7 +236,7 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setNotice('saving')
         try {
-          setNotice(await form.set(field, value) ? (['offloadDescribedImages', 'dynamicOutputTokens', 'outputTokenReserve', 'outputTokenCeiling', 'compactWithoutThinking', 'compactionTenPercent', 'pngImageCompatibility','imageAwareRetention','automaticImageDescriptions','cacheAwarePruning','minimumPruneSavings','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageRetentionCount','imageReleaseTiming'].includes(field) ? 'savedLive' : 'saved') : 'failed')
+          setNotice(await form.set(field, value) ? (['offloadDescribedImages', 'dynamicOutputTokens', 'outputTokenReserve', 'outputTokenCeiling', 'compactWithoutThinking', 'compactionTenPercent', 'pngImageCompatibility','imageAwareRetention','automaticImageDescriptions','cacheAwarePruning','minimumPruneSavings','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageDescriptionTimeoutMs','imageDescriptionContextChars','imageDescriptionWithoutThinking','preciseCompactionBudget','compactionReplyTokens','imageRetentionCount','imageReleaseTiming'].includes(field) ? 'savedLive' : 'saved') : 'failed')
         } catch (error) {
           // Form recovery keeps accepted values after a transport failure.
           setNotice('failed')
@@ -248,7 +250,7 @@ window.__ModuleLoader__.load({
         type: 'checkbox', name: field, checked, disabled: disabled || (field === 'disableCudaGraphs' && !cuda) || (field === 'imageAwareRetention' && !backend?.capabilities?.imagePricing) || (field === 'pngImageCompatibility' && !backend?.capabilities?.pngCompatibility) || (field === 'dynamicOutputTokens' && !backend?.capabilities?.tokenCount), 'aria-describedby': invert
           ? 'local-model-manager-graphs-status local-model-manager-graphs-detail local-model-manager-applies'
           : field === 'offloadDescribedImages' ? 'local-model-manager-image-applies'
-            : ['dynamicOutputTokens', 'compactWithoutThinking', 'compactionTenPercent', 'pngImageCompatibility','imageAwareRetention','automaticImageDescriptions','cacheAwarePruning','minimumPruneSavings','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageRetentionCount','imageReleaseTiming'].includes(field) ? 'local-model-manager-dynamic-applies' : 'local-model-manager-applies',
+            : ['dynamicOutputTokens', 'compactWithoutThinking', 'compactionTenPercent', 'pngImageCompatibility','imageAwareRetention','automaticImageDescriptions','cacheAwarePruning','minimumPruneSavings','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageDescriptionTimeoutMs','imageDescriptionContextChars','imageDescriptionWithoutThinking','preciseCompactionBudget','compactionReplyTokens','imageRetentionCount','imageReleaseTiming'].includes(field) ? 'local-model-manager-dynamic-applies' : 'local-model-manager-applies',
         onChange: (event) => { if ((field === 'disableCudaGraphs' && !cuda) || (['imageAwareRetention','pngImageCompatibility','dynamicOutputTokens'].includes(field) && !backend?.capabilities?.[{imageAwareRetention:'imagePricing',pngImageCompatibility:'pngCompatibility',dynamicOutputTokens:'tokenCount'}[field]])) return; return save(field, invert ? !event.target.checked : event.target.checked) },
       }), h('span',null,t(label)))
       const number = (label, field, fallback, min) => h('label', {
@@ -319,11 +321,14 @@ window.__ModuleLoader__.load({
         help('automaticDetail')),
         h('details',{className:'lmm-advanced'},h('summary',null,t('descriptionSettings')),
         h('div',{className:'lmm-grid'},
+        toggle('imageDescriptionWithoutThinking',state.value?.imageDescriptionWithoutThinking!==false,'imageDescriptionWithoutThinking'),
         input('imageDescriptionProvider'),input('imageDescriptionModel'),
         select('imageReleaseTiming',['compaction','immediate'].map(x=>[x,t(x)]),'compaction'),
-        number('imageDescriptionMaxTokens','imageDescriptionMaxTokens',8192,1),
-        number('imageDescriptionMaxChars','imageDescriptionMaxChars',24000,1),
-        number('imageDescriptionBatchSize','imageDescriptionBatchSize',4,1),
+        number('imageDescriptionMaxTokens','imageDescriptionMaxTokens',2048,1),
+        number('imageDescriptionMaxChars','imageDescriptionMaxChars',4000,1),
+        number('imageDescriptionBatchSize','imageDescriptionBatchSize',1,1),
+        number('imageDescriptionTimeoutMs','imageDescriptionTimeoutMs',60000,1),
+        number('imageDescriptionContextChars','imageDescriptionContextChars',2048,1),
         number('imageRetentionCount','imageRetentionCount',0,0)),help('retentionHelp')),
         setting(toggle('pngCompatibility', state.value?.pngImageCompatibility === true, 'pngImageCompatibility'),help('pngCompatibilityDetail'))),
         h('div',{className:'lmm-section'},
@@ -335,6 +340,8 @@ window.__ModuleLoader__.load({
         number('outputReserve', 'outputTokenReserve', 8192, 0),
         number('outputCeiling', 'outputTokenCeiling', 65536, 1)),
         help('dynamicApplies','local-model-manager-dynamic-applies'),
+        setting(toggle('preciseCompactionBudget',state.value?.preciseCompactionBudget===true,'preciseCompactionBudget'),help('preciseCompactionHelp')),
+        number('compactionReplyTokens','compactionReplyTokens',4096,1),
         setting(
         toggle('compactWithoutThinking', state.value?.compactWithoutThinking === true, 'compactWithoutThinking'),
         help('compactWithoutThinkingDetail')),
