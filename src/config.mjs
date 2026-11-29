@@ -2,7 +2,6 @@ import Schema from '@deepseek-ai/schemastery'
 import { homedir } from 'node:os'
 
 const USER_DIR = homedir().replaceAll('\\', '/')
-const WINDOWS_SETUP = `${USER_DIR}/OneDrive/Projects/TurboQuantLlamaCppSetup/scripts`
 
 /** Startup defaults; graph and console preferences remain live references. */
 export const DEFAULTS = {
@@ -10,18 +9,40 @@ export const DEFAULTS = {
   proxyPort: 8081,
   targetHost: '127.0.0.1',
   targetPort: 8080,
-  settingsPath: `${USER_DIR}/.dsh/profiles/web/cordis.patch.yml`,
-  startScript: process.platform === 'win32' ? `${WINDOWS_SETUP}/start-qwen3.8-27b-q6_0-turboquant-vision.ps1` : `${USER_DIR}/.dsh/local-model/start.sh`,
-  stopScript: process.platform === 'win32' ? `${WINDOWS_SETUP}/stop-server.ps1` : `${USER_DIR}/.dsh/local-model/stop.sh`,
+  settingsPath: '',
+  backend: 'external',
+  acceleration: 'auto',
+  targetProtocol: 'http:',
+  startScript: '',
+  stopScript: '',
   logPath: `${USER_DIR}/.dsh/logs/local-model.log`,
-  defaultContextSize: 225000,
+  defaultContextSize: 8192,
   startTimeoutMs: 420000,
   pollMs: 2000,
   keepAliveMs: 15000,
   maxBodyBytes: 50 * 1024 * 1024,
   disableCudaGraphs: false,
   openConsole: true,
-  manageServer: true,
+  offloadDescribedImages: false,
+  imageAwareRetention: false,
+  automaticImageDescriptions: false,
+  imageDescriptionProvider: '',
+  imageDescriptionModel: '',
+  imageDescriptionMaxTokens: 8192,
+  imageDescriptionMaxChars: 24000,
+  imageDescriptionBatchSize: 4,
+  imageReleaseTiming: 'compaction',
+  imageRetentionCount: 0,
+  cacheAwarePruning: false,
+  minimumPruneSavings: 8192,
+  dynamicOutputTokens: false,
+  compactWithoutThinking: false,
+  compactionTenPercent: false,
+  pngImageCompatibility: false,
+  outputTokenReserve: 8192,
+  outputTokenCeiling: 65536,
+  tokenCountTimeoutMs: 10000,
+  manageServer: false,
   startCommand: '',
   stopCommand: '',
   commandCwd: '',
@@ -45,6 +66,19 @@ const fields = Object.fromEntries(Object.entries(DEFAULTS).map(([key, value]) =>
 }))
 fields.disableCudaGraphs = fields.disableCudaGraphs.volatile()
 fields.openConsole = fields.openConsole.volatile()
+fields.offloadDescribedImages = fields.offloadDescribedImages.volatile()
+for (const key of ['imageAwareRetention','automaticImageDescriptions','imageDescriptionProvider','imageDescriptionModel','imageDescriptionMaxTokens','imageDescriptionMaxChars','imageDescriptionBatchSize','imageReleaseTiming','imageRetentionCount','cacheAwarePruning','minimumPruneSavings']) fields[key] = fields[key].volatile()
+fields.imageRetentionCount = Schema.number().min(0).step(1).default(0).volatile()
+fields.imageReleaseTiming = Schema.union(['immediate','compaction']).default('compaction').volatile()
+fields.targetProtocol = Schema.union(['http:','https:']).default('http:')
+fields.acceleration = Schema.union(['auto','cuda','cpu','other']).default('auto')
+fields.dynamicOutputTokens = fields.dynamicOutputTokens.volatile()
+fields.compactWithoutThinking = fields.compactWithoutThinking.volatile()
+fields.compactionTenPercent = fields.compactionTenPercent.volatile()
+fields.pngImageCompatibility = fields.pngImageCompatibility.volatile()
+fields.outputTokenReserve = Schema.number().min(0).step(1).default(DEFAULTS.outputTokenReserve).volatile()
+fields.outputTokenCeiling = fields.outputTokenCeiling.volatile()
+fields.tokenCountTimeoutMs = fields.tokenCountTimeoutMs.volatile()
 fields.targetApiKey = fields.targetApiKey.role('secret')
 fields.startArgs = Schema.array(Schema.string().required()).default([])
 fields.stopArgs = Schema.array(Schema.string().required()).default([])
@@ -59,6 +93,13 @@ fields.modelProfiles = Schema.dict(Schema.object({
   startCommand: Schema.string(),
   startArgs: Schema.array(Schema.string().required()),
 })).default({})
+
+// Launch and remote-target edits apply at request/launch boundaries, never by reloading an active policy hook.
+for (const key of ['backend','acceleration','targetProtocol','targetHost','targetPort','startScript','stopScript','startCommand','startArgs','stopCommand','stopArgs','commandCwd','terminalCommand','terminalArgs','modelPath','projectorPath','servedModel','defaultModel','defaultContextSize','manageServer','modelContexts','modelProfiles']) fields[key] = fields[key].volatile()
+
+export function readConfig(config) {
+  return Object.fromEntries(Object.entries(config).map(([key,item])=>[key,typeof item?.get==='function'?item.get():item]))
+}
 
 /** DSH settings form: editing launch preferences does not remount the proxy. */
 export const Config = Schema.object(fields)

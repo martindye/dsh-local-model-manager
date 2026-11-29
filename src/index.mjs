@@ -1,12 +1,24 @@
-/** Portable llama.cpp lifecycle and loopback proxy for a DSH profile. */
+/** DSH model policies and configurable backend management. */
+import { createBackendResolver } from './backends.mjs'
+import { installAutomaticImages } from './automatic-images.mjs'
+import { installCacheAwarePruning } from './cache-pruning.mjs'
 import { createModelProxy } from './proxy.mjs'
+import { installImageOffload } from './image-offload.mjs'
+import { installCompactionReasoning } from './compaction-reasoning.mjs'
+import { installImageAccounting } from './image-accounting.mjs'
 
 export { Config } from './config.mjs'
 export const name = 'local-model-manager'
 
 /** Mount the proxy; live launch settings do not remount it or restart a model. */
 export function apply(ctx, config = {}) {
-  const proxy = createModelProxy(config)
+  const getBackend = createBackendResolver(ctx, config)
+  const proxy = createModelProxy(config, { getBackend })
+  ctx?.inject?.(['tools', 'sessions'], child => installImageOffload(child, config, proxy.log))
+  ctx?.inject?.(['llm'], child => installCompactionReasoning(child, config, proxy.log, proxy.compactionBudgets))
+  ctx?.inject?.(['llm', 'attachments'], child => { installImageAccounting(child, config, proxy.log, { getBackend }) })
+  ctx?.inject?.(['llm', 'sessions'], child => { installAutomaticImages(child, config, proxy.log, proxy.compactionBudgets) })
+  ctx?.inject?.(['agents'], child => { installCacheAwarePruning(child, config, proxy.log) })
   ctx?.inject?.(['settings'], child => {
     child.effect(() => child.settings.configure({ auto: false }, ctx.fiber))
   })

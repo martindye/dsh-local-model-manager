@@ -6,7 +6,7 @@ import { ModelLifecycle } from '../src/lifecycle.mjs'
 import { modelRequest } from '../src/models.mjs'
 
 function fixture(overrides = {}) {
-  const config = { ...DEFAULTS, startCommand: 'dummy-start', startArgs: ['{contextSize}', '{servedModel}'],
+  const config = { ...DEFAULTS, manageServer:true,defaultContextSize:225000, startCommand: 'dummy-start', startArgs: ['{contextSize}', '{servedModel}'],
     stopCommand: 'dummy-stop', stopArgs: [], settingsPath: '', pollMs: 1, startTimeoutMs: 100, stopTimeoutMs: 10,
     servedModel: 'default', openConsole: false, commandLogPath: '', ...overrides }
   let clock = 0

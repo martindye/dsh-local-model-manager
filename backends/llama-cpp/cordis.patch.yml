@@ -1,0 +1,3 @@
+- insert:
+    - id: model-backend-llama-cpp
+      name: '@martin/dsh-model-backend-llama-cpp'

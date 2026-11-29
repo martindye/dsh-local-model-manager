@@ -1,100 +1,39 @@
-# @martin/dsh-local-model-manager
+# DSH local model manager
 
-DSH profile plugin for on-demand **llama.cpp startup, model selection and context resizing**, with a loopback OpenAI-compatible proxy and launch settings UI. No DSH source patches are required.
+Version 0.5.0 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martin/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
-## CUDA graphs slowdown fixed on the tested setup
+## Setup and launch configuration
 
-**CUDA graphs are restored and ON by default.** The reported graphs-ON slowdown was resolved in the validated Windows/RTX 5090/TurboQuant/Qwen setup using the original backend. Fresh near-full prompts completed at both 225k and 350k context without the earlier 16–22-second batch stalls or CUDA/cuBLAS errors in the test logs.
+Open the plugin's Model options UI. Startup/shutdown scripts, executable and argument arrays, working directory, weights/projector paths, model aliases, context overrides and model profiles are visible and editable. No Qwen installation path is a default. Fallback context is 8,192 tokens; configure the model's actual usable capacity. Server management defaults OFF. Launch edits are saved as live settings but affect future requests/starts; they do not hot-reload the plugin or stop a currently running model. Proxy listening-port changes still require an idle reload.
 
-The model manager clears the inherited graph-disable flag for enabled launches and retains the graphs UI toggle. No CUDA backend patch was required for the successful tests. These results establish the working tested configuration; they do not prove a single underlying cause or guarantee every model, build or GPU. See the [measurements and fix details](docs/cuda-graphs.md).
+Choose a backend plugin and the acceleration mode matching the installed server. Unsupported native-counting/image-pricing/PNG controls are disabled; CUDA graphs are disabled unless the backend supports them and CUDA is selected. Selecting CUDA does not install hardware libraries or change the serving executable. Configurable HTTP/HTTPS targets use normal certificate verification. Authentication can be configured with the secret `targetApiKey` field.
 
-Version 0.2.2 makes this resolution visible beside the graph toggle in the plugin UI. It changes the UI and documentation without changing model launch behaviour.
+`startCommand` plus literal `startArgs` overrides script mode. Windows scripts receive `-ContextSize <N>`; POSIX scripts receive the size as their first positional argument. Arguments support {contextSize}, {model}, {servedModel}, {modelPath}, {projectorPath}, {host}, {port}. Custom launchers require their own explicit shutdown command before resizing. Shutdown commands must target only the selected server. See [portable setup](docs/portable-setup.md).
 
-## Version 0.2.2: portable launchers and model profiles
+## Image descriptions and release
 
-Configure literal executable/argument arrays on Windows, Linux or macOS, map dropdown entries to different weights and contexts, or use an externally managed llama.cpp server. The existing Windows/TurboQuant/Qwen configuration continues using its original scripts and defaults. CUDA graphs and the diagnostic window remain ON by default. Provider timeouts and voice CPU/GPU selection are unchanged.
+**Release images after description** offers the manual `offload_described_images` action. **Automatically describe images before release** is a separate, default-OFF option that requires no voluntary housekeeping call. It runs a description checkpoint through a DSH vision route, commits image-linked observations as visible conversation context, then appends DSH's standard `image/offload` event. Failed, empty, malformed, cancelled, token-truncated or unsaved descriptions retain their images. Original files remain available for rereading; later reads introduce separate occurrences.
 
-See the [portable setup guide](docs/portable-setup.md) for commands, model profiles, terminal adapters, logging, authentication and external-server mode. Serving binaries, model weights, GPU libraries and installation-specific stop commands are not bundled. This release does not manage Ollama or vLLM.
+Automatic checkpoints default to **compaction timing** to coordinate with a history rewrite already taking place. They prioritise retained images outside the summary prefix, which would otherwise remain as visual context. Ordinary-request timing releases earlier but may rebuild the prompt cache more often. Same-route checkpoints retain the existing prefix/tools and do not attach an image twice. Missing selected images are supplied explicitly. No checkpoint tool calls are executed.
 
-| Area | Implementation and validation |
-| --- | --- |
-| Windows | Original PowerShell scripts retained; custom executable launchers support visible or hidden diagnostics. Native CPU-only process tests cover both paths. |
-| Linux/macOS | Direct executable or `sh` script launchers; hidden diagnostics written to a file. Separate windows require a configured terminal adapter. Only launch-plan checks ran locally for these platforms; real model/GPU validation remains outstanding. |
-| Server | One configured llama.cpp backend, probed through `/v1/models` and `/props`. Other OpenAI-compatible servers are not automatically lifecycle-compatible. |
-| Model selection | Context-only dropdown entries retain fixed weights; optional `modelProfiles` switch weights by advertised alias, including equal-context models. |
-| Real-model evidence | Earlier Windows/RTX 5090/TurboQuant `f6124e91`/Qwen3.8 27B Q6_K_L vision tests included near-full 225k and 350k contexts. Other models, hardware and operating systems need their own validation. |
-| Node.js | Requires Node.js 20 or newer. Local tests ran on Windows Node.js 24.19.0; the optional CI template targets Node.js 20 across three platforms. |
+Defaults: current provider/model, 8,192 output tokens including reasoning, 24,000 checkpoint characters, at most four images per checkpoint and zero explicitly pinned recent images. All are editable. Set a recent-image retention count when continued visual comparison is needed. Remaining images stay retained for another checkpoint. Failed image occurrences are not repeatedly retried every request; reread the image or toggle/reconfigure the option to retry.
 
-## How it works
+Descriptions are a lossy substitute for visual data, and description generation adds inference. A completed checkpoint establishes that linked text exists, not that it preserves every useful detail. This feature does not guarantee unchanged task quality or faster execution. Compaction reasoning and retained-history targets are separate policies.
 
-The plugin runs a proxy inside the DSH host at `127.0.0.1:8081`, forwarding `/v1/*` to the configured llama.cpp server at `127.0.0.1:8080`. Set the provider's `baseURL` to `http://127.0.0.1:8081/v1`.
+**Backend image-token pricing for retention** is independent from both release options. Currently it supports explicitly configured DSH pi-ai routes through this proxy when the backend offers exact native counting. It mirrors pi-ai's request image policy, respects adapter-owned pricing and uses measured visual costs without double-charging the provider-usage anchor. Set `settingsPath` to the profile file for route metadata; ambiguous duplicate model IDs do not silently borrow another provider's values. Other providers keep their adapter-owned accounting. No thinking-template keyword is hardcoded into image-count probes.
 
-On a request, the manager reads the selected dropdown entry's context. It adopts a matching server, starts an unavailable server, or stops and relaunches a mismatched server using the configured stop command. Streaming requests receive SSE keep-alives while startup finishes. Context allocation may round upward by less than `contextRounding` (4096 tokens by default). An unavailable context probe is trusted for an otherwise matching running server.
+## Output and compaction policies
 
-The backend stays running between requests and survives manager disposal. A new manager adopts it on the next request. Cancellation closes the upstream connection, releasing abandoned generation/prefill work. A failed stop that leaves the backend online prevents launching a replacement.
+Dynamic output budgeting defaults OFF and requires a native-count-capable backend. It uses min(configured ceiling, usable context minus exact prompt tokens minus safety reserve). Default reserve: 8,192; ceiling: 65,536. Unsupported or failed counting retains the configured output limit. Token counting does not resize preallocated KV memory.
 
-Use `manageServer: false` when another service owns startup and shutdown. The manager then never launches, stops or resizes it.
+The optional flat 10% compaction output budget preserves reasoning and exempts only compaction from the ordinary reserve/ceiling. The independent summarise-without-reasoning option requests OFF only when the selected model advertises it. Automatic image description calls have their own protected output cap and never inherit the compaction exception.
 
-## Launch settings and diagnostics
+**Coordinate small tool-result trims with compaction** defaults OFF. Below the configured estimated savings threshold (8,192 tokens by default), ordinary pressure pruning is deferred to the existing full compaction pass. Larger savings retain normal pruning. Overflow/manual calls outside that pre-step pass are unaffected. This avoids some separate prefix invalidations, but savings are estimates and the scheduling tradeoff needs workload measurement.
 
-Open **Plugins → @martin/dsh-local-model-manager** for **Enable CUDA graphs** and **Open diagnostic window**, both ON by default. The controls also appear in the bundle row's configuration page. They save live through DSH's settings service and affect future starts without remounting the proxy. They do not restart or change the window of a running model. Read-only connections show disabled controls.
+## Backend boundary and validation
 
-The compatible YAML key `disableCudaGraphs` is the inverse of the positive UI switch. Enabling graphs removes `GGML_CUDA_DISABLE_GRAPHS` from the model child's environment; disabling sets it to `1`. The Host and voice environments remain untouched. Actual graph support depends on the llama.cpp build. See the [graph investigation and earlier measurements](docs/cuda-graphs.md); this release adds no CUDA backend patch or fresh model stress tests.
+The manager imports no llama.cpp engine implementation. Backend registration is effect-owned and requires protocol v1; missing or duplicate backends are refused. See [backend protocol](docs/backend-protocol.md). Its current generic proxy uses OpenAI-compatible /v1 transport; another serving API needs an adapter.
 
-The original Windows launcher uses PowerShell `-File` with separate script/context arguments, respects execution policy and opens a visible diagnostic console. Custom Windows commands use a separate supervisor with literal native arguments, without encoded commands. Closing the model console can stop its process.
+The original Windows/Qwen/TurboQuant installation is migrated through explicit profile values; its weights, context, reasoning and launcher stay installation choices. Earlier hardware measurements remain historical evidence in docs/cuda-graphs.md, not universal performance promises.
 
-Proxy activity and failures go to `~/.dsh/logs/local-model.log`. Hidden custom/POSIX launches write stdout and stderr to `commandLogPath`, defaulting to `~/.dsh/logs/llama-server.log`. The legacy Windows script retains its own diagnostic logs and bounded stderr reporting. Its existing TurboQuant logs are beneath `OneDrive/Projects/TurboQuantLlamaCppSetup/logs`.
-
-To watch an existing Windows log without restarting the model, run this from a visible PowerShell window in the plugin directory:
-
-```powershell
-powershell.exe -NoProfile -File src/watch-log.ps1 -LogPath 'C:\path\to\current-model.log'
-```
-
-The viewer defaults to UTF-16 (`Unicode`); supply `-Encoding UTF8` for UTF-8 logs. Closing the viewer leaves the model running.
-
-## Install
-
-```powershell
-git clone https://github.com/martindye/dsh-local-model-manager.git
-cd dsh-local-model-manager
-npm ci
-npm test
-npm pack
-```
-
-From your DSH checkout, install the directory or generated archive:
-
-```text
-pnpm dsh plugin --profile web add <path-to-martin-dsh-local-model-manager-0.2.2.tgz>
-```
-
-Load the update by restarting the DSH host **after active work finishes**. Package name: `@martin/dsh-local-model-manager`; Cordis plugin ID: `local-model-manager`. Existing patches retain that ID. Directory/archive installation needs no npm registry publication.
-
-The Windows defaults assume the existing scripts beneath the current user's `OneDrive/Projects/TurboQuantLlamaCppSetup/scripts`. Configure your own `startScript` and `stopScript`, or portable `startCommand`/`startArgs` and `stopCommand`/`stopArgs`, before using another installation. A custom launcher without a stop command can cold-start/adopt but refuses resizing before stopping anything. Review stop commands to ensure they target only the intended backend.
-
-| Setting | Default / meaning |
-| --- | --- |
-| `settingsPath` | `~/.dsh/profiles/web/cordis.patch.yml`; YAML/JSON `id` and numeric `contextWindow` lookup, including quoted IDs and aliases. DSH expressions are never executed. |
-| `defaultContextSize` | `225000`; choose a suitable size for another installation. |
-| `modelContexts`, `modelProfiles`, `defaultModel` | Optional context/weight mappings and default profile; see the setup guide for precedence and alias handling. |
-| `proxyHost` / `proxyPort` | `127.0.0.1` / `8081`. |
-| `targetHost` / `targetPort` | `127.0.0.1` / `8080`. |
-| `startTimeoutMs` | `420000` (seven minutes) for startup, separate from the provider's inference timeout. |
-| `stopTimeoutMs`, `probeTimeoutMs` | `20000`, `4000` respectively. |
-| `disableCudaGraphs`, `openConsole` | `false`, `true`; live preferences affecting future starts. |
-| `targetApiKey`, `commandEnv` | Optional secret backend authorization and child environment configuration. |
-
-For the original installation, no profile migration is needed. Existing 30-minute provider deadlines are outside this plugin and are preserved.
-
-## Tests and limits
-
-Run `npm test`. The 47 tests cover forwarding/cancellation, DSH schema and browser contributions, portable launch plans, YAML lookup, readiness deadlines, lifecycle failures, real CPU-only fixture startup/resize/model switching, authentication and adoption after manager disposal. Windows-only tests exercise the legacy PowerShell path and native argument quoting. Fixtures use isolated ephemeral ports and random shutdown tokens, with no model weights or VRAM allocations. An optional model-free CI template targets Windows, Linux and macOS; it has not run for this release. See [CI setup](ci/README.md).
-
-Separate earlier React/jsdom and DSH Loader/Settings checks verified toggle writes, disabled controls and volatile-only settings projection. Complete browser/Host persistence remains outside automated coverage. Different terminal applications, real GPU backends and other models are not validated by CPU fixtures or launch-plan tests. No live production model is restarted as part of the 0.2.0 test suite.
-
-## Rollback
-
-1. Change the provider's `baseURL` back to `http://127.0.0.1:8080/v1`.
-2. Run `pnpm dsh plugin --profile web remove @martin/dsh-local-model-manager`.
-3. Restart the DSH host after active work finishes.
+Run `npm test` from the source checkout. Tests use scripted providers, real DSH/Cordis composition checks and CPU-only fixture processes. The two npm packages are prepared for separate publication; publication itself is not automatic.

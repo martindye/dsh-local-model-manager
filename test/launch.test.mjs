@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import {createLlamaCppBackend} from '../backends/llama-cpp/src/index.mjs'
 import { serverLaunch as portableLaunch } from '../src/launch.mjs'
 
 // This regression suite preserves the Windows launch plan on every test host.
-const serverLaunch = (config, context, env) => portableLaunch(config, context, env, 'win32')
+const serverLaunch = (config, context, env) => portableLaunch(config, context, createLlamaCppBackend().launchEnvironment({...config,acceleration:'cuda'},env), 'win32')
 
 test('graph workaround is confined to the launched model environment', () => {
   const parent = { PATH: 'existing-path', VOICE_CHAT_ENGINE: 'qwen3' }

@@ -16,7 +16,7 @@ for (const platform of ['win32', 'linux', 'darwin']) {
     assert.equal(launch.options.shell, false)
     assert.equal(launch.options.cwd, '/models')
     assert.equal(launch.options.env.KEEP, 'child')
-    assert.equal(launch.options.env.GGML_CUDA_DISABLE_GRAPHS, undefined)
+    assert.equal(launch.options.env.GGML_CUDA_DISABLE_GRAPHS, '0')
     assert.deepEqual(parent, { KEEP: 'parent', GGML_CUDA_DISABLE_GRAPHS: '0' })
   })
 }

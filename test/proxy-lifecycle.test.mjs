@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createModelProxy } from '../src/proxy.mjs'
+import { createModelProxy } from './backend-fixture.mjs'
 import { removeTestDirectory } from './cleanup.mjs'
 
 const backend = fileURLToPath(new URL('./fixtures/backend.mjs', import.meta.url))

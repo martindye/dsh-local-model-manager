@@ -3,7 +3,7 @@ import http from 'node:http'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { DEFAULTS } from '../src/config.mjs'
-import { probeServer } from '../src/lifecycle.mjs'
+import { probeServer } from '../backends/llama-cpp/src/probe.mjs'
 
 async function fixture(t, handler) {
   const server = http.createServer(handler)

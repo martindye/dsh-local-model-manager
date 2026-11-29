@@ -1,4 +1,5 @@
 import http from 'node:http'
+import https from 'node:https'
 
 const HOP_HEADERS = new Set([
   'host', 'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
@@ -34,7 +35,7 @@ export function forwardRequest(req, res, body, url, earlySse, target, log) {
     Object.assign(headers, target.headers ?? {})
     headers.host = `${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}`
     if (body.length > 0) headers['content-length'] = String(body.length)
-    const upstream = http.request(
+    const upstream = (target.protocol === 'https:' ? https : http).request(
       { host: target.host, port: target.port, path: url.pathname + url.search, method: req.method, headers },
       (response) => {
         upstreamRes = response

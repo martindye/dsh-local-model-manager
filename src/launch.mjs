@@ -62,8 +62,6 @@ export function serverLaunch(config, contextSize, inheritedEnv, platform = proce
   }
   const { disableCudaGraphs, openConsole } = launchPreferences(config)
   const launchOptions = options(config, inheritedEnv)
-  if (disableCudaGraphs) launchOptions.env.GGML_CUDA_DISABLE_GRAPHS = '1'
-  else delete launchOptions.env.GGML_CUDA_DISABLE_GRAPHS
   const custom = Boolean(config.startCommand)
   // POSIX backends get their own session; direct-launch diagnostics use a file
   // or /dev/null so host disposal cannot break the backend's stderr pipe.
