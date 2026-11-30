@@ -11,6 +11,15 @@ test('the trigger shares one reserve and useful reply budget across actual conte
   assert.throws(() => compactionPlan(8192, 4096, 8192), /fit inside/)
 })
 
+test('pressure leaves room for the summary as well as ordinary replies without adding reserves twice', () => {
+  const plan = compactionPlan(128512, 4096, 8192, 12851)
+  assert.equal(plan.headroomTokens, 12851)
+  assert.equal(plan.thresholdTokens, 115661)
+  assert.equal(Number(plan.thresholdPercent.toFixed(2)), 90)
+  assert.equal(compactionPlan(225024, 4096, 8192, 22502).thresholdTokens, 202522)
+  assert.equal(compactionPlan(75000, 4096, 8192, 7500).thresholdTokens, 62712)
+})
+
 test('74% pressure waits; the planned boundary delegates once; overflow and disposal keep core recovery', async () => {
   let hook, dispose, tokens = 94724, calls = 0
   const engine = { compactIfNeeded: async () => { calls++; return { compacted: true } } }
@@ -35,4 +44,21 @@ test('74% pressure waits; the planned boundary delegates once; overflow and disp
   assert.equal(calls, 2)
   dispose()
   assert.equal(engine.compactIfNeeded, original)
+})
+
+
+test('the enabled 10% policy reaches core pressure before the old reply-only boundary', async () => {
+  let hook, calls = 0
+  const engine = { compactIfNeeded: async () => { calls++; return { compacted: true } } }
+  const agent = { session: { requestHeader: () => ({ config: { provider: 'local', model: 'qwen' } }) },
+    ctx: { get: key => key === 'compaction' ? engine : { measure: () => ({ totalTokens: 115800 }) } } }
+  const plans = []
+  installCompactionPressure({ llm: { resolveModelInfo: async () => ({ context: { contextWindow: 128512 } }) },
+    on: (_name, callback) => { hook = callback }, effect: callback => callback(),
+  }, { preciseCompactionBudget: true, dynamicOutputTokens: true, compactionTenPercent: true }, () => {},
+    { setPlan: (_provider, _model, plan) => plans.push(plan) }, { routeFor: () => true })
+  await hook({ agent }, async () => undefined)
+  await engine.compactIfNeeded(agent, 'pressure')
+  assert.equal(calls, 1)
+  assert.equal(plans[0].thresholdTokens, 115661)
 })

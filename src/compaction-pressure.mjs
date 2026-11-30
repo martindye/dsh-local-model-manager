@@ -2,13 +2,15 @@ import { DEFAULTS, readConfig } from './config.mjs'
 import { createImageRoutes } from './image-accounting.mjs'
 
 /** One shared reserve for pressure planning and native request admission. */
-export function compactionPlan(contextWindow, replyTokens, reserveTokens) {
-  if (![contextWindow, replyTokens, reserveTokens].every(Number.isSafeInteger)
-    || contextWindow < 1 || replyTokens < 1 || reserveTokens < 0 || replyTokens + reserveTokens >= contextWindow) {
+export function compactionPlan(contextWindow, replyTokens, reserveTokens, summaryTokens = 0) {
+  if (![contextWindow, replyTokens, reserveTokens, summaryTokens].every(Number.isSafeInteger)
+    || contextWindow < 1 || replyTokens < 1 || reserveTokens < 0 || summaryTokens < 0
+    || Math.max(replyTokens + reserveTokens, summaryTokens) >= contextWindow) {
     throw new Error('Compaction reply budget and safety reserve must fit inside the live context window')
   }
-  const thresholdTokens = contextWindow - replyTokens - reserveTokens
-  return { contextWindow, replyTokens, reserveTokens, thresholdTokens, thresholdPercent: 100 * thresholdTokens / contextWindow }
+  const headroomTokens = Math.max(replyTokens + reserveTokens, summaryTokens)
+  const thresholdTokens = contextWindow - headroomTokens
+  return { contextWindow, replyTokens, reserveTokens, summaryTokens, headroomTokens, thresholdTokens, thresholdPercent: 100 * thresholdTokens / contextWindow }
 }
 
 /** Delay legacy fixed-headroom pressure until the configured useful reply no longer fits.
@@ -44,13 +46,14 @@ export function installCompactionPressure(ctx, config, log = () => {}, budgets, 
         const info = await ctx.llm.resolveModelInfo(target.provider, target.model, signal)
         signal?.throwIfAborted()
         if (disposed || !info.context?.contextWindow) return original.call(this, owner, trigger, signal)
-        const plan = compactionPlan(info.context.contextWindow, settings.compactionReplyTokens, settings.outputTokenReserve)
+        const summaryTokens = settings.compactionTenPercent ? Math.floor(info.context.contextWindow / 10) : 0
+        const plan = compactionPlan(info.context.contextWindow, settings.compactionReplyTokens, settings.outputTokenReserve, summaryTokens)
         const meter = owner.ctx?.get?.('tokenMeter')
         if (!meter) return original.call(this, owner, trigger, signal)
         const promptTokens = meter.measure(owner.session).totalTokens
         budgets?.setPlan?.(target.provider, target.model, { ...plan, promptTokens })
         if (promptTokens < plan.thresholdTokens) return null
-        log(`Compaction pressure: ${target.provider}/${target.model}; prompt=${promptTokens} trigger=${plan.thresholdTokens} (${plan.thresholdPercent.toFixed(2)}%); reply=${plan.replyTokens} reserve=${plan.reserveTokens} context=${plan.contextWindow}`)
+        log(`Compaction pressure: ${target.provider}/${target.model}; prompt=${promptTokens} trigger=${plan.thresholdTokens} (${plan.thresholdPercent.toFixed(2)}%); reply=${plan.replyTokens} reserve=${plan.reserveTokens} summary=${plan.summaryTokens} context=${plan.contextWindow}`)
         return original.call(this, owner, trigger, signal)
       }
       engine.compactIfNeeded = wrapped

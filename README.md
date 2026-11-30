@@ -4,7 +4,7 @@ Engine-specific context planning belongs to backend plugins. The manager keeps p
 
 Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
 
-Version 0.7.3 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Version 0.7.4 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 
@@ -30,13 +30,13 @@ Descriptions are a lossy substitute for visual data, and description generation 
 
 ## Output and compaction policies
 
-**Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The trigger is the backend's live context capacity minus the minimum useful reply (4,096 tokens by default) and one shared safety reserve (8,192). With 128,512 tokens this is 116,224 tokens, or 90.44%. The pre-step gate uses DSH's calibrated token meter, including backend image pricing; native counting checks the final rendered request and routes insufficient space through normal context-overflow recovery. Manual compaction and core retention/stability checks remain in charge. This avoids reserving both the static 20,000-token model maximum and a separate 16,384-token core margin before a dynamically sized reply.
+**Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The trigger is the backend's live context capacity minus the larger of (a) the minimum useful reply plus one shared safety reserve, or (b) the enabled 10% summary output ceiling. With context 128,512, reply 4,096 and reserve 8,192, the trigger is 115,661 tokens (90.00%) when the 10% summary policy is enabled, or 116,224 (90.44%) otherwise. The pre-step gate uses DSH's calibrated token meter, including backend image pricing; native counting checks the final rendered request and routes insufficient space through normal context-overflow recovery. Manual compaction and core retention/stability checks remain in charge. This avoids reserving both the static 20,000-token model maximum and a separate 16,384-token core margin before a dynamically sized reply.
 
 Image checkpoints now default to 1 image, 2,048 output tokens, 4,000 characters and a 60-second deadline. Each request includes only selected images and a bounded task hint, with tools and full chat history removed. Reasoning is disabled when the model advertises that option. Each completed description is saved and its image offloaded before the next image request. Failed or cancelled descriptions keep their visual data. The manager health endpoint identifies image-description and summary stages separately for compatible dials.
 
 Dynamic output budgeting defaults OFF and requires a native-count-capable backend. It uses min(configured ceiling, usable context minus exact prompt tokens minus safety reserve). Default reserve: 8,192; ceiling: 65,536. Unsupported or failed counting retains the configured output limit. Token counting does not resize preallocated KV memory.
 
-The optional flat 10% compaction output budget preserves reasoning and exempts only compaction from the ordinary reserve/ceiling. The independent summarise-without-reasoning option requests OFF only when the selected model advertises it. Automatic image description calls have their own protected output cap and never inherit the compaction exception.
+The optional 10% compaction output ceiling preserves reasoning and exempts only compaction from the ordinary reserve/ceiling. If native counting shows less physical space, the proxy lowers that ceiling to the exact remaining capacity without dropping summary input. It requires at least the smaller of the requested ceiling or the configured useful-reply budget (4,096 by default), so a starved summary cannot replace useful history. The independent summarise-without-reasoning option requests OFF only when the selected model advertises it. Automatic image description calls have their own protected output cap and never inherit the compaction exception.
 
 **Coordinate small tool-result trims with compaction** defaults OFF. Below the configured estimated savings threshold (8,192 tokens by default), ordinary pressure pruning is deferred to the existing full compaction pass. Larger savings retain normal pruning. Overflow/manual calls outside that pre-step pass are unaffected. This avoids some separate prefix invalidations, but savings are estimates and the scheduling tradeoff needs workload measurement.
 
@@ -53,6 +53,12 @@ The pressure gate also discovers preset-isolated compaction services through the
 ## Changelog
 
 Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
+
+### 0.7.4 — 2026-11-30
+
+- Include the enabled summary output ceiling in automatic compaction planning, preserving the larger of that ceiling or the reply budget plus one safety reserve.
+- Fit recovery summaries to the exact remaining context when the final counted prompt is larger than estimated. Preserve all summary input and reasoning settings; reject budgets too small to produce a useful summary.
+- Reproduce the recorded context-overflow failure through the real DSH compaction engine in an offline regression.
 
 ### 0.7.3 — 2026-11-29
 
