@@ -128,13 +128,16 @@ test('real proxy: compaction bypasses reserve/ceiling even when cap equals norma
   const ordinary = Buffer.from(JSON.stringify({ ...JSON.parse(wire(20000)), messages: [{ role: 'user', content: 'ordinary work' }] }))
   await send(ordinary); assert.equal(generated[1].max_tokens, 11000)
   tokens = 180001
+  assert.equal((await send(wire(20000))).status, 200)
+  assert.equal(generated[2].max_tokens, 19999, 'the ceiling fits the full counted summary prompt')
+  tokens = 196000
   const overflow = await send(wire(20000))
   assert.equal(overflow.status, 400); assert.match(overflow.text, /context window exceeded/)
-  assert.equal(generated.length, 2, 'over-capacity request must not generate')
+  assert.equal(generated.length, 3, 'a starved summary must not generate')
   tokens = 180000; dynamic = false
-  await send(wire(20000)); assert.equal(generated[2].max_tokens, 20000)
+  await send(wire(20000)); assert.equal(generated[3].max_tokens, 20000)
   release(); dynamic = true
-  await send(wire(20000)); assert.equal(generated[3].max_tokens, 11000, 'no stale exception after release')
-  assert.equal(counts, 5)
+  await send(wire(20000)); assert.equal(generated[4].max_tokens, 11000, 'no stale exception after release')
+  assert.equal(counts, 6)
   assert.ok(logs.some(x => x.includes('reserve=0 ceiling=exempt')))
 })

@@ -9,6 +9,7 @@ import { outputLimitFromSettings } from './models.mjs'
 import { backendRequest } from './backend-request.mjs'
 import { dynamicOutputBody, outputPreferences } from './dynamic-output.mjs'
 import { createCompactionBudgetRegistry } from './compaction-budget.mjs'
+import { fitCompactionOutput } from './compaction-output.mjs'
 import { EXTERNAL_BACKEND } from './backends.mjs'
 const pngCompatibilityEnabled = cfg => (typeof cfg.pngImageCompatibility?.get === 'function' ? cfg.pngImageCompatibility.get() : cfg.pngImageCompatibility) === true
 
@@ -80,7 +81,7 @@ export function createModelProxy(config = {}, dependencies = {}) {
       response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       let backendPolicy
       try{backendPolicy=(await getBackend(cfg)).state?.()}catch(error){backendPolicy={error:error.message}}
-      response.end(JSON.stringify({ ok: true, version: '0.7.3', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, auxiliary: compactionBudgets.status(), backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
+      response.end(JSON.stringify({ ok: true, version: '0.7.4', backend: cfg.backend, features: { automaticImageDescriptions: cfg.automaticImageDescriptions, imageAwareRetention: cfg.imageAwareRetention, cacheAwarePruning: cfg.cacheAwarePruning }, auxiliary: compactionBudgets.status(), backendPolicy, ...lifecycle.health, outputTokens: outputPreferences(cfg), pngImageCompatibility: pngCompatibilityEnabled(cfg) }))
       return
     }
     if (url.pathname !== '/v1' && !url.pathname.startsWith('/v1/')) {
@@ -140,10 +141,13 @@ export function createModelProxy(config = {}, dependencies = {}) {
               log(`compaction 10% count fallback: ${error.message}; backend will enforce context capacity`)
             }
             controller.signal.throwIfAborted()
-            if (tokens !== undefined && tokens + compaction.maxTokens > capacity) {
-              throw new Error(`context window exceeded: compaction prompt ${tokens} plus flat 10% output ${compaction.maxTokens} exceeds ${capacity} tokens`)
+            let effectiveMaxTokens = compaction.maxTokens
+            if (tokens !== undefined) {
+              const fitted = fitCompactionOutput(forwarded, capacity, tokens, compaction.maxTokens, cfg.compactionReplyTokens)
+              forwarded = fitted.body
+              effectiveMaxTokens = fitted.maxTokens
             }
-            log(`compaction 10% forwarded: prompt=${tokens ?? 'unknown'} context=${capacity} output=${compaction.maxTokens}; reserve=0 ceiling=exempt`)
+            log(`compaction 10% forwarded: prompt=${tokens ?? 'unknown'} context=${capacity} output=${effectiveMaxTokens} requested_output=${compaction.maxTokens}; reserve=0 ceiling=exempt`)
           } else if (chat && output.enabled) forwarded = await dynamicOutputBody(forwarded, output,
             probe.nCtx == null ? null : Math.min(selected.contextSize, probe.nCtx), {
               host: cfg.targetHost, port: cfg.targetPort, protocol: cfg.targetProtocol,

@@ -2,6 +2,12 @@
 
 Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
 
+## 0.7.4 — 2026-11-30
+
+- Include the enabled summary output ceiling in automatic compaction planning, preserving the larger of that ceiling or the reply budget plus one safety reserve.
+- Fit recovery summaries to the exact remaining context when the final counted prompt is larger than estimated. Preserve all summary input and reasoning settings; reject budgets too small to produce a useful summary.
+- Reproduce the recorded context-overflow failure through the real DSH compaction engine in an offline regression.
+
 ## 0.7.3 — 2026-11-29
 
 Standardise the Changelog heading and release-date format. Correct historical npm publication dates, distinguish unpublished development history, and include the updated changelog in the published package and app details README.

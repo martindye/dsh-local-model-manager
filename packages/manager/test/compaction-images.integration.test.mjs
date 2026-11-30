@@ -8,6 +8,9 @@ import { installAutomaticImages, retainedImages } from '../src/automatic-images.
 import { installCompactionReasoning } from '../src/compaction-reasoning.mjs'
 import { createCompactionBudgetRegistry } from '../src/compaction-budget.mjs'
 import { installCompactionPressure } from '../src/compaction-pressure.mjs'
+import http from 'node:http'
+import { once } from 'node:events'
+import { createModelProxy } from './backend-fixture.mjs'
 
 // Import the built harness without changing its files or starting an application.
 const harness = process.env.DSH_HARNESS_ROOT || fileURLToPath(new URL('../../deepseek-harness/', import.meta.url))
@@ -30,7 +33,7 @@ const [
   load('@deepseek-ai/dsh-compaction-image-offload/projection'),
 ])
 
-async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false, isolated = false } = {}) {
+async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false, isolated = false, contextWindow = 6000 } = {}) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
   new LlmRuntime(ctx)
@@ -48,7 +51,7 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
 
   class ScriptedVisionAdapter extends LlmAdapter {
     async resolveModel(provider, model) {
-      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow: 6000 }, reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'low', name: 'Low' }] } }
+      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow }, reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'low', name: 'Low' }] } }
     }
     async * stream(options) {
       options.signal?.throwIfAborted()
@@ -313,3 +316,48 @@ for (const trigger of ['pressure', 'context-overflow']) {
     assert.equal(saved.flatMap(message => message.source.images).length, 6)
   })
 }
+
+
+test('recorded native overflow completes one real core compaction without changing its source input', async t => {
+  const generated = []
+  const backend = http.createServer(async (request, response) => {
+    const chunks = []; for await (const chunk of request) chunks.push(chunk)
+    const call = JSON.parse(Buffer.concat(chunks))
+    generated.push(call)
+    assert.equal(call.max_tokens, 12002)
+    assert.equal(call.chat_template_kwargs.enable_thinking, true)
+    response.setHeader('content-type', 'application/json')
+    response.end(JSON.stringify({ text: 'Checkpoint: task completed; preserve the report and wait for the user.' }))
+  })
+  backend.listen(0, '127.0.0.1'); await once(backend, 'listening')
+  t.after(() => { backend.closeAllConnections(); backend.close() })
+  const proxy = createModelProxy({ proxyPort: 0, targetPort: backend.address().port,
+    defaultContextSize: 128512, dynamicOutputTokens: true, preciseCompactionBudget: true }, {
+    log: () => {}, countInputTokens: async () => 116510,
+  })
+  proxy.lifecycle.ensure = async () => ({ nCtx: 128512 })
+  await proxy.listen(); t.after(() => proxy.close())
+  const f = await fixture(t, { imageCount: 0, contextWindow: 128512, tenPercent: true, behaviour: {
+    summary: async ({ options }) => {
+      assert.equal(options.maxTokens, 12851)
+      const original = structuredClone(options.messages)
+      const release = proxy.compactionBudgets.register(options, 128512)
+      try {
+        const result = await fetch(`http://127.0.0.1:${proxy.server.address().port}/v1/chat/completions`, {
+          method: 'POST', body: JSON.stringify({ model: options.model, messages: options.messages,
+            max_tokens: options.maxTokens, stream: false, chat_template_kwargs: { enable_thinking: true } }),
+        })
+        assert.equal(result.status, 200)
+        assert.deepEqual(generated[0].messages, original, 'all summary input survives the budget adjustment')
+        return await result.json()
+      } finally { release() }
+    },
+  } })
+  assert.ok(await f.run('context-overflow'))
+  assert.equal(generated.length, 1)
+  assert.equal(f.summaryCount, 1)
+  const ends = f.session.snapshotEvents().filter(event => event.type === 'compaction/end')
+  assert.equal(ends.length, 1)
+  assert.equal(ends[0].data.error, undefined)
+  assert.equal(proxy.compactionBudgets.status().stage, null)
+})
