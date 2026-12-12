@@ -16,7 +16,7 @@ export function outputPreferences(config) {
 }
 
 /** Override only the completion allowance; OFF preserves the original body. */
-export async function dynamicOutputBody(body, preferences, contextSize, target, signal, log, count, configuredOutputLimit = null) {
+export async function dynamicOutputBody(body, preferences, contextSize, target, signal, log, count, configuredOutputLimit = null, driver) {
   if (!preferences.enabled) return body
   if (typeof count !== 'function') { log('dynamic output fallback: selected backend has no token counter; keeping configured output limit'); return body }
   const { reserve, ceiling, timeout } = preferences
@@ -56,6 +56,11 @@ export async function dynamicOutputBody(body, preferences, contextSize, target, 
   if (Object.hasOwn(payload, 'max_completion_tokens')) payload.max_completion_tokens = allowance
   if (Object.hasOwn(payload, 'max_tokens') || !Object.hasOwn(payload, 'max_completion_tokens')) payload.max_tokens = allowance
   if (Object.hasOwn(payload, 'n_predict')) payload.n_predict = allowance
-  log(`dynamic output: prompt=${promptTokens} context=${contextSize} reserve=${reserve} ceiling=${ceiling} configured=${original ?? '(unset)'} effective=${allowance}`)
+  // Leave room for an answer or a tool call *inside* the admitted output.
+  // This must not reduce the total allowance or move the compaction boundary.
+  const answerTokens = minimumReply === null ? 0 : Math.min(preferences.minimumReply, Math.floor(allowance / 4))
+  const limited = answerTokens > 0 && driver?.setReasoningBudget?.(payload, allowance - answerTokens)
+  const details = limited ? ` reasoning_budget=${allowance - answerTokens} answer_reserve=${answerTokens}` : ''
+  log(`dynamic output: prompt=${promptTokens} context=${contextSize} reserve=${reserve} ceiling=${ceiling} configured=${original ?? '(unset)'} effective=${allowance}${details}`)
   return Buffer.from(JSON.stringify(payload))
 }

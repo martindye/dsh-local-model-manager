@@ -6,7 +6,8 @@ Release dates use YYYY-MM-DD and match npm publication dates. Earlier local deve
 
 - Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
 - Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.
-- Reproduce the December 12 cutoff, including the automatic request-error recovery and single-compaction retry path; cover boundaries, model defaults, output aliases, explicit ceilings, large tool-result jumps and auxiliary budgets.
+- Keep room for the answer or a tool call within ordinary replies on supporting backends. Existing reasoning controls take precedence.
+- Test both December 12 cutoffs, including streaming errors, automatic compaction, a single retry, explicit ceilings and independent auxiliary budgets.
 
 ## 0.7.4 — 2026-11-30
 

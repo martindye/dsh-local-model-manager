@@ -28,6 +28,16 @@ export function createLlamaCppBackend(config = {},dependencies={}) {
     prepareModelRequest:memoryPolicy.prepare,
     state:memoryPolicy.state,
     dispose:memoryPolicy.dispose,
+    // llama.cpp closes the thinking block at this limit when the template
+    // supports it. Caller-specified reasoning controls always take precedence.
+    setReasoningBudget(payload, tokens) {
+      if (payload.chat_template_kwargs?.enable_thinking === false
+        || ['none', 'off'].includes(payload.reasoning_effort)
+        || payload.reasoning_budget_tokens != null || payload.thinking_budget_tokens != null
+        || payload.reasoning_control === true) return false
+      payload.reasoning_budget_tokens = tokens
+      return true
+    },
     async probe(config) {
       const result=await probeServer(config,updateIdentity)
       if(!result.running){counts.clear();identity=undefined}

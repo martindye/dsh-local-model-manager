@@ -153,7 +153,7 @@ export function createModelProxy(config = {}, dependencies = {}) {
               host: cfg.targetHost, port: cfg.targetPort, protocol: cfg.targetProtocol,
               headers: cfg.targetApiKey ? { authorization: `Bearer ${cfg.targetApiKey}` }
                 : request.headers.authorization ? { authorization: request.headers.authorization } : {},
-            }, controller.signal, log, count, configuredOutputLimit)
+            }, controller.signal, log, count, configuredOutputLimit, driver)
         } finally { response.off('close', cancel) }
       }
       if (keepAliveTimer) { clearInterval(keepAliveTimer); keepAliveTimer = null }

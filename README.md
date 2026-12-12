@@ -4,7 +4,7 @@ Engine-specific context planning belongs to backend plugins. The manager keeps p
 
 Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
 
-Candidate 0.7.5 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Version 0.7.5 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 
@@ -31,6 +31,8 @@ Descriptions are a lossy substitute for visual data, and description generation 
 ## Output and compaction policies
 
 **Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The reply reservation is the larger of the minimum reply setting and the current request's saved output allowance (falling back to the resolved model default), bounded by the explicit maximum output ceiling. The trigger is the live context minus the larger of (a) that reply reservation plus one safety reserve, or (b) the enabled 10% summary ceiling. With context 128,512, a saved reply allowance of 20,000, minimum 4,096 and reserve 8,192, the trigger is 100,320 tokens (78.06%). Planning for 90% with only a 4,096-token reply floor could leave too little room for the model's configured reasoning and answer.
+
+With llama.cpp backend 0.3.1 and a compatible thinking template, precise dynamic mode also limits reasoning within each ordinary reply. The answer allowance is the smaller of the minimum reply setting and 25% of the actual output allowance. At 20,000 tokens this leaves about 4,096 for the answer or a tool call, including any closing tokens. This uses the same output space and never brings compaction forward. An explicit reasoning budget or disabled thinking takes precedence.
 
 The pre-step gate uses DSH's calibrated meter, including backend image pricing. The final native count requires the same reply allowance to fit before inference; insufficient space enters the normal compaction-and-retry path. Explicit image-description, summary and title budgets remain independent. The selected output ceiling can still limit a sufficiently long response. Manual compaction and core retention/stability checks remain in charge.
 
@@ -60,7 +62,8 @@ Release dates use YYYY-MM-DD and match npm publication dates. Earlier local deve
 
 - Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
 - Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.
-- Reproduce the December 12 cutoff, including the automatic request-error recovery and single-compaction retry path; cover boundaries, model defaults, output aliases, explicit ceilings, large tool-result jumps and auxiliary budgets.
+- Keep room for the answer or a tool call within ordinary replies on supporting backends. Existing reasoning controls take precedence.
+- Test both December 12 cutoffs, including streaming errors, automatic compaction, a single retry, explicit ceilings and independent auxiliary budgets.
 
 ### 0.7.4 — 2026-11-30
 

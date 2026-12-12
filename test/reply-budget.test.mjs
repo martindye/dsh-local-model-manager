@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { createLlamaCppBackend } from '../backends/llama-cpp/src/index.mjs'
 import { replyBudget } from '../src/reply-budget.mjs'
 import { compactionPlan } from '../src/compaction-pressure.mjs'
 import { dynamicOutputBody } from '../src/dynamic-output.mjs'
@@ -71,4 +72,32 @@ test('auxiliary budgets remain independent; aliases, missing caps and a lower ex
   assert.equal(JSON.parse(result).max_tokens, 12000)
   await assert.rejects(dynamicOutputBody(body, { ...settings, ceiling: 1024 }, 128512, {}, undefined,
     () => {}, () => assert.fail('invalid preferences must fail before counting'), 20000), /Invalid reply budget/)
+})
+
+test('precise llama.cpp replies leave room for a tool call inside the total, including the narrowest admitted request', async t => {
+  const driver = createLlamaCppBackend()
+  t.after(() => driver.dispose())
+  const apply = async (fields, prompt = 100320, prefs = settings, backend = driver) => {
+    const payload = { messages: [], stream: true, max_tokens: 20000, ...fields }
+    const result = await dynamicOutputBody(Buffer.from(JSON.stringify(payload)), prefs, 128512, {},
+      undefined, () => {}, async () => prompt, 20000, backend)
+    return JSON.parse(result)
+  }
+  for (const [prompt, total, answer] of [[100320, 20000, 4096], [72588, 47732, 4096], [30000, 65536, 4096]]) {
+    const result = await apply({ chat_template_kwargs: { enable_thinking: true }, tools: [] }, prompt)
+    assert.equal(result.max_tokens, total)
+    assert.equal(result.reasoning_budget_tokens, total - answer)
+    assert.equal(result.chat_template_kwargs.enable_thinking, true)
+  }
+  const small = await apply({}, 112320, { ...settings, ceiling: 8000 })
+  assert.equal(small.max_tokens, 8000)
+  assert.equal(small.reasoning_budget_tokens, 6000)
+  for (const fields of [{ reasoning_budget_tokens: 0 }, { reasoning_budget_tokens: -1 },
+    { thinking_budget_tokens: 700 }, { reasoning_control: true }, { reasoning_effort: 'none' },
+    { chat_template_kwargs: { enable_thinking: false } }, { max_tokens: 64 }]) {
+    const result = await apply(fields)
+    assert.deepEqual(result, { messages: [], stream: true, max_tokens: 20000, ...fields })
+  }
+  assert.equal((await apply({}, 100320, settings, {})).reasoning_budget_tokens, undefined)
+  assert.equal((await apply({}, 100320, { ...settings, minimumReply: null })).reasoning_budget_tokens, undefined)
 })
