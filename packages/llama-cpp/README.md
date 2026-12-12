@@ -24,4 +24,10 @@ The read-only status route uses DSH’s existing Host/Origin fence and authentic
 
 ## Migration
 
-From the unpublished 0.6 prototype, move enableMtp from the manager into this backend’s row and discard mtpContextPercent. Move per-model MTP opt-outs into memoryProfiles. Manager 0.7 uses an optional protocol-v1 context hook and opaque launch identities; engine settings stay here. Nothing has been published by this work.
+From the unpublished 0.6 prototype, move enableMtp from the manager into this backend’s row and discard mtpContextPercent. Move per-model MTP opt-outs into memoryProfiles. Manager 0.7 uses an optional protocol-v1 context hook and opaque launch identities; engine settings stay here.
+
+## Changelog
+
+### Unreleased
+
+With manager 0.7.5 in precise dynamic mode, limit reasoning on compatible llama.cpp templates to keep room for a final answer or tool call. Preserve explicit budgets and disabled thinking. Other manager versions continue to work without this feature.

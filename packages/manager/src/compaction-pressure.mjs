@@ -1,5 +1,6 @@
 import { DEFAULTS, readConfig } from './config.mjs'
 import { createImageRoutes } from './image-accounting.mjs'
+import { replyBudget } from './reply-budget.mjs'
 
 /** One shared reserve for pressure planning and native request admission. */
 export function compactionPlan(contextWindow, replyTokens, reserveTokens, summaryTokens = 0) {
@@ -47,7 +48,9 @@ export function installCompactionPressure(ctx, config, log = () => {}, budgets, 
         signal?.throwIfAborted()
         if (disposed || !info.context?.contextWindow) return original.call(this, owner, trigger, signal)
         const summaryTokens = settings.compactionTenPercent ? Math.floor(info.context.contextWindow / 10) : 0
-        const plan = compactionPlan(info.context.contextWindow, settings.compactionReplyTokens, settings.outputTokenReserve, summaryTokens)
+        const replyTokens = replyBudget(settings.compactionReplyTokens, settings.outputTokenCeiling,
+          target.maxTokens, info.defaultMaxTokens)
+        const plan = compactionPlan(info.context.contextWindow, replyTokens, settings.outputTokenReserve, summaryTokens)
         const meter = owner.ctx?.get?.('tokenMeter')
         if (!meter) return original.call(this, owner, trigger, signal)
         const promptTokens = meter.measure(owner.session).totalTokens

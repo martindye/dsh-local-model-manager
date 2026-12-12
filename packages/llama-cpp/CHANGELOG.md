@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+With manager 0.7.5 in precise dynamic mode, limit reasoning on compatible llama.cpp templates to keep room for a final answer or tool call. Preserve explicit budgets and disabled thinking. Other manager versions continue to work without this feature.
+
 ## 0.3.0
 
 Own embedded-MTP controls, native calculated reservation, version-matched helper and colour-coded memory breakdown. Fail safely when sizing is unsupported; no percentage fallback.

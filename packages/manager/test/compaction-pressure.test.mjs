@@ -62,3 +62,26 @@ test('the enabled 10% policy reaches core pressure before the old reply-only bou
   assert.equal(calls, 1)
   assert.equal(plans[0].thresholdTokens, 115661)
 })
+
+
+test('scoped pressure and native admission reserve the request or model reply allowance, bounded by the ceiling', async () => {
+  for (const [requested, modelDefault, ceiling, expected] of [
+    [20000, 20000, 65536, 20000], [undefined, 20000, 65536, 20000],
+    [30000, 20000, 65536, 30000], [20000, 20000, 12000, 12000],
+  ]) {
+    let hook, calls = 0
+    const engine = { compactIfNeeded: async () => { calls++; return { compacted: true } } }
+    const plans = []
+    const agent = { session: { requestHeader: () => ({ config: { provider: 'local', model: 'qwen', maxTokens: requested } }) },
+      ctx: { get: key => key === 'compaction' ? engine : { measure: () => ({ totalTokens: 115258 }) } } }
+    installCompactionPressure({ llm: { resolveModelInfo: async () => ({ context: { contextWindow: 128512 }, defaultMaxTokens: modelDefault }) },
+      on: (_name, callback) => { hook = callback }, effect: callback => callback(),
+    }, { preciseCompactionBudget: true, dynamicOutputTokens: true, compactionTenPercent: true, outputTokenCeiling: ceiling },
+    () => {}, { setPlan: (_provider, _model, plan) => plans.push(plan) }, { routeFor: () => true })
+    await hook({ agent }, async () => undefined)
+    await engine.compactIfNeeded(agent, 'pressure')
+    assert.equal(calls, 1)
+    assert.equal(plans[0].replyTokens, expected)
+    assert.equal(plans[0].thresholdTokens, 128512 - Math.max(expected + 8192, 12851))
+  }
+})

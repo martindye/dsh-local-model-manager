@@ -25,6 +25,7 @@ Optional methods:
 | `countInputTokens(body, target, timeoutMs, signal)` | Count the complete backend-ready chat payload; return a nonnegative integer. No completion inference. `target` carries host, port, protocol and headers. |
 | `identity(config, signal)` | Return a stable image-pricing cache identity incorporating model/template/build/capacity facts that affect tokenization. |
 | `prepareBody(body, signal, config, log)` | Apply an explicitly enabled image wire-compatibility conversion. Preserve unsupported content. |
+| `setReasoningBudget(payload, tokens)` | Optional synchronous hook for ordinary replies in precise dynamic mode. Set only the native reasoning limit on the parsed outgoing payload and return true, or return false to preserve explicit controls. Keep the prompt and total output cap unchanged. |
 | `launchEnvironment(config, inherited)` | Return a new child environment. Never mutate the host's environment. |
 
 Capability keys are `context`, `tokenCount`, `imagePricing`, `cudaGraphs` and `pngCompatibility`. Declare only implemented methods. The manager passes normal safety reserves to ordinary requests; protected description calls keep their explicit cap, while the separately enabled compaction policy retains its flat 10% exception. Missing counting keeps the configured output limit rather than inventing an estimate.

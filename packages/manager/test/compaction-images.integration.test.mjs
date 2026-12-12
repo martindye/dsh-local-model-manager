@@ -33,7 +33,8 @@ const [
   load('@deepseek-ai/dsh-compaction-image-offload/projection'),
 ])
 
-async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false, isolated = false, contextWindow = 6000 } = {}) {
+async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPercent = false, isolated = false,
+  contextWindow = 6000, maxTokens, automatic = false } = {}) {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
   new LlmRuntime(ctx)
@@ -51,7 +52,9 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
 
   class ScriptedVisionAdapter extends LlmAdapter {
     async resolveModel(provider, model) {
-      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow }, reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'low', name: 'Low' }] } }
+      return { provider, id: model, name: model, inputModalities: ['text', 'image'], context: { contextWindow },
+        ...maxTokens === undefined ? {} : { defaultMaxTokens: maxTokens },
+        reasoning: { efforts: [{ id: 'off', name: 'Off' }, { id: 'low', name: 'Low' }] } }
     }
     async * stream(options) {
       options.signal?.throwIfAborted()
@@ -78,7 +81,7 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
   ctx.llm.registerAdapter(['fixture'], new ScriptedVisionAdapter())
   let compact
   const makeEngine = child => { compact = new BasicCompactionEngine(child, {
-    auto: false, thresholdRatio: 0.5, headroomTokens: 0, maxTokens: 1000,
+    auto: automatic, thresholdRatio: 0.5, headroomTokens: 0, maxTokens: 1000,
     retainTokens: 500, compactionRetries: 0,
   }) }
   if (isolated) await ctx.isolate('compaction').plugin(makeEngine)
@@ -101,7 +104,7 @@ async function fixture(t, { imageCount = 6, behaviour = {}, config = {}, tenPerc
     }), { surfaceOp: 'append' })
     session.append('step/start', { turn, step: 1 })
     if (turn === 1) session.append('request/header', {
-      reason: 'initial', header: { config: { provider: 'fixture', model: 'vision' } },
+      reason: 'initial', header: { config: { provider: 'fixture', model: 'vision', ...maxTokens === undefined ? {} : { maxTokens } } },
     })
     session.append('assistant/message', {
       turn, step: 1, stream: [], message: createMessage({
@@ -360,4 +363,85 @@ test('recorded native overflow completes one real core compaction without changi
   assert.equal(ends.length, 1)
   assert.equal(ends[0].data.error, undefined)
   assert.equal(proxy.compactionBudgets.status().stage, null)
+})
+
+
+for (const [prompt, stream] of [[115258, false], [112532, true]]) {
+  test(`December truncation at ${prompt}: compact once, then retry with room for reasoning and an answer`, async t => {
+    const generated = []
+    let summarised = false
+    const backend = http.createServer(async (request, response) => {
+      const chunks = []; for await (const chunk of request) chunks.push(chunk)
+      const call = JSON.parse(Buffer.concat(chunks))
+      generated.push(call)
+      response.setHeader('content-type', 'application/json')
+      if (call.max_tokens === 12851) {
+        summarised = true
+        response.end(JSON.stringify({ text: 'Checkpoint: retain completed work, files and pending actions.' }))
+      } else {
+        assert.ok(call.max_tokens >= 20000, 'ordinary inference must never receive the reduced cap')
+        response.end(JSON.stringify({ text: 'Enough output room for the pending work.' }))
+      }
+    })
+    backend.listen(0, '127.0.0.1'); await once(backend, 'listening')
+    t.after(() => { backend.closeAllConnections(); backend.close() })
+    const proxy = createModelProxy({ proxyPort: 0, targetPort: backend.address().port,
+      defaultContextSize: 128512, dynamicOutputTokens: true, preciseCompactionBudget: true }, {
+      log: () => {}, countInputTokens: async body => JSON.parse(body).max_tokens === 12851 ? 83041 : summarised ? 30000 : prompt,
+    })
+    proxy.lifecycle.ensure = async () => ({ nCtx: 128512 })
+    await proxy.listen(); t.after(() => proxy.close())
+    const send = body => fetch(`http://127.0.0.1:${proxy.server.address().port}/v1/chat/completions`, {
+      method: 'POST', body: JSON.stringify(body),
+    })
+    const f = await fixture(t, { imageCount: 0, contextWindow: 128512, maxTokens: 20000, tenPercent: true, automatic: true,
+      behaviour: { summary: async ({ options }) => {
+        const release = proxy.compactionBudgets.register(options, 128512)
+        try {
+          const response = await send({ model: options.model, messages: options.messages, max_tokens: options.maxTokens })
+          assert.equal(response.status, 200)
+          return await response.json()
+        } finally { release() }
+      } },
+    })
+    const ordinary = { model: 'vision', messages: [{ role: 'user', content: 'recorded task history' }], max_tokens: 20000 }
+    const blocked = await send({ ...ordinary, stream })
+    assert.equal(blocked.status, stream ? 200 : 400)
+    const failure = stream
+      ? JSON.parse((await blocked.text()).split('\n').find(line => line.startsWith('data: ')).slice(6)).error
+      : (await blocked.json()).error
+    assert.match(failure.message, new RegExp(`prompt ${prompt} plus reply budget 20000`))
+    assert.equal(failure.code, 'context_length_exceeded')
+    assert.equal(generated.length, 0, 'detect the shortfall before consuming any reasoning output')
+    const recovery = await f.ctx.waterfall('agent/request-error', {
+      agent: f.agent, failure: { code: 'CONTEXT_WINDOW_EXCEEDED', message: failure.message }, signal: f.controller.signal,
+    }, () => ({ kind: 'fail' }))
+    assert.equal(recovery.kind, 'retry', 'the installed core error handler must recover automatically')
+    assert.equal(f.summaryCount, 1)
+    const messages = f.session.surface.nodes.map(seq => f.session.deriveEventMessage(f.session.eventAt(seq)))
+    assert.equal((await send({ ...ordinary, messages })).status, 200)
+    assert.deepEqual(generated.map(call => call.max_tokens), [12851, 65536])
+    assert.deepEqual(generated.map(call => call.reasoning_budget_tokens), [undefined, 61440])
+    const ends = f.session.snapshotEvents().filter(event => event.type === 'compaction/end')
+    assert.equal(ends.length, 1)
+    assert.equal(ends[0].data.error, undefined)
+    assert.equal(proxy.compactionBudgets.status().stage, null)
+  })
+}
+
+test('the real isolated pressure engine compacts before the recorded reasoning shortfall', async t => {
+  const f = await fixture(t, { imageCount: 0, contextWindow: 128512, maxTokens: 20000, tenPercent: true, isolated: true, automatic: true })
+  const original = f.ctx.tokenMeter.measure.bind(f.ctx.tokenMeter)
+  f.ctx.tokenMeter.measure = (...args) => {
+    const measured = original(...args)
+    return f.summaryCount ? measured : { ...measured, totalTokens: 110511 }
+  }
+  await f.ctx.plugin(child => installCompactionPressure(child, {
+    preciseCompactionBudget: true, dynamicOutputTokens: true, compactionTenPercent: true,
+  }, () => {}, f.budgets, { routeFor: () => true }))
+  await f.ctx.waterfall('agent/pre-step', { agent: f.agent, signal: f.controller.signal }, async () => undefined)
+  assert.equal(f.summaryCount, 1)
+  assert.equal(f.budgets.status().plans[0].replyTokens, 20000)
+  assert.equal(f.budgets.status().plans[0].thresholdTokens, 100320)
+  assert.equal(f.session.snapshotEvents().filter(event => event.type === 'compaction/start').length, 1)
 })
