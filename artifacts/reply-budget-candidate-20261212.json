@@ -1,0 +1,25 @@
+{
+  "candidate": "0.7.5",
+  "codeCommit": "54c681c",
+  "date": "2026-12-12",
+  "offlineTests": {
+    "passed": 147,
+    "failed": 0,
+    "liveTestSkipped": 1
+  },
+  "recordedRequest": {
+    "context": 128512,
+    "prompt": 115258,
+    "configuredReply": 20000,
+    "oldEffectiveReply": 5062,
+    "reserve": 8192
+  },
+  "newPressureThreshold": 100320,
+  "archive": {
+    "filename": "martindye-dsh-local-model-manager-0.7.5.tgz",
+    "shasum": "4042b45bfa8ddfb10b276f97af348e7e64ef1f23",
+    "integrity": "sha512-VmFXbuwVDrr0Dej/UE/G0zgCmT3u2Qqbny0GYTwe8/QwwSzqzi72lxLkw6HC6ECv98o0j6M1XDptkbRsNKIMGw==",
+    "size": 52810
+  },
+  "deployment": "not activated; installed version 0.7.4 unchanged; no session or process controls sent"
+}
