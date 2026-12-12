@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-12",
+  "codeCommit": "c6d7cfd",
+  "supersedes": "54c681c",
+  "deployment": "Local activation verified. Archives below are local builds.",
+  "offlineTests": {
+    "passed": 149,
+    "failed": 0,
+    "liveImageTestSkipped": 1
+  },
+  "recordedShortfalls": [
+    {
+      "prompt": 115258,
+      "previousOutput": 5062
+    },
+    {
+      "prompt": 112532,
+      "previousOutput": 7788
+    }
+  ],
+  "newAction": "compact before generation",
+  "pressure": {
+    "context": 128512,
+    "trigger": 100320,
+    "reply": 20000,
+    "reserve": 8192
+  },
+  "observed": {
+    "summaries": 1,
+    "summaryOutput": 5153,
+    "immediateImageOffloads": 5,
+    "firstThreeRequests": [
+      {
+        "prompt": 43735,
+        "context": 128512,
+        "reserve": 8192,
+        "ceiling": 65536,
+        "configured": 20000,
+        "effective": 65536,
+        "reasoning_budget": 61440,
+        "answer_reserve": 4096
+      },
+      {
+        "prompt": 45318,
+        "context": 128512,
+        "reserve": 8192,
+        "ceiling": 65536,
+        "configured": 20000,
+        "effective": 65536,
+        "reasoning_budget": 61440,
+        "answer_reserve": 4096
+      },
+      {
+        "prompt": 46141,
+        "context": 128512,
+        "reserve": 8192,
+        "ceiling": 65536,
+        "configured": 20000,
+        "effective": 65536,
+        "reasoning_budget": 61440,
+        "answer_reserve": 4096
+      }
+    ],
+    "completedStepsAtLeast": 2
+  },
+  "packs": [
+    {
+      "id": "@martindye/dsh-local-model-manager@0.7.5",
+      "shasum": "237cc4a75f3dc2d14cb650ff5c806e854decaa9a",
+      "integrity": "sha512-RNxos8CLDJLs4gnH3pigu7e/uf16+eIaRgkHYdAsd/+NiXhja3BjHSKnaXieqHD1n7cBXojyD7BN6GswkkoysQ=="
+    },
+    {
+      "id": "@martindye/dsh-model-backend-llama-cpp@0.3.1",
+      "shasum": "eb0806f6a3281ff9b85c2f57a866817c5618045a",
+      "integrity": "sha512-XK3EmPPd6hHPtABbajWfB3YoPJCM4+g6RPNsSgy4UaJ5LA9iXqtkmgX7KJkOWMWa84WnP/h6I5WjRANwCCYR/g=="
+    }
+  ]
+}
