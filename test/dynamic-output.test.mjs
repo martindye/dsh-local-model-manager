@@ -33,10 +33,11 @@ test('both cap spellings and n_predict stay consistent; all other payload fields
   }
 })
 
-test('precise pressure and native admission share the useful reply floor', async () => {
+test('precise admission preserves the saved reply allowance at the exact capacity boundary', async () => {
   const precise = { ...prefs, minimumReply: 4096 }
-  assert.equal(JSON.parse(await apply(precise, 116224, 128512)).max_tokens, 4096)
-  await assert.rejects(apply(precise, 116225, 128512), /context window exceeded/)
+  assert.equal(JSON.parse(await apply(precise, 100320, 128512)).max_tokens, 20000)
+  await assert.rejects(apply(precise, 100321, 128512), /context window exceeded/)
+  await assert.rejects(apply(precise, 115258, 128512), /reply budget 20000/)
 })
 
 test('unsupported counting and unknown backend capacity preserve the configured limit', async () => {

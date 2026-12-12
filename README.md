@@ -4,7 +4,7 @@ Engine-specific context planning belongs to backend plugins. The manager keeps p
 
 Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
 
-Version 0.7.4 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Candidate 0.7.5 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 
@@ -30,7 +30,9 @@ Descriptions are a lossy substitute for visual data, and description generation 
 
 ## Output and compaction policies
 
-**Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The trigger is the backend's live context capacity minus the larger of (a) the minimum useful reply plus one shared safety reserve, or (b) the enabled 10% summary output ceiling. With context 128,512, reply 4,096 and reserve 8,192, the trigger is 115,661 tokens (90.00%) when the 10% summary policy is enabled, or 116,224 (90.44%) otherwise. The pre-step gate uses DSH's calibrated token meter, including backend image pricing; native counting checks the final rendered request and routes insufficient space through normal context-overflow recovery. Manual compaction and core retention/stability checks remain in charge. This avoids reserving both the static 20,000-token model maximum and a separate 16,384-token core margin before a dynamically sized reply.
+**Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The reply reservation is the larger of the minimum reply setting and the current request's saved output allowance (falling back to the resolved model default), bounded by the explicit maximum output ceiling. The trigger is the live context minus the larger of (a) that reply reservation plus one safety reserve, or (b) the enabled 10% summary ceiling. With context 128,512, a saved reply allowance of 20,000, minimum 4,096 and reserve 8,192, the trigger is 100,320 tokens (78.06%). Planning for 90% with only a 4,096-token reply floor could leave too little room for the model's configured reasoning and answer.
+
+The pre-step gate uses DSH's calibrated meter, including backend image pricing. The final native count requires the same reply allowance to fit before inference; insufficient space enters the normal compaction-and-retry path. Explicit image-description, summary and title budgets remain independent. The selected output ceiling can still limit a sufficiently long response. Manual compaction and core retention/stability checks remain in charge.
 
 Image checkpoints now default to 1 image, 2,048 output tokens, 4,000 characters and a 60-second deadline. Each request includes only selected images and a bounded task hint, with tools and full chat history removed. Reasoning is disabled when the model advertises that option. Each completed description is saved and its image offloaded before the next image request. Failed or cancelled descriptions keep their visual data. The manager health endpoint identifies image-description and summary stages separately for compatible dials.
 
@@ -53,6 +55,12 @@ The pressure gate also discovers preset-isolated compaction services through the
 ## Changelog
 
 Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
+
+### Unreleased
+
+- Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
+- Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.
+- Reproduce the December 12 cutoff, including the automatic request-error recovery and single-compaction retry path; cover boundaries, model defaults, output aliases, explicit ceilings, large tool-result jumps and auxiliary budgets.
 
 ### 0.7.4 — 2026-11-30
 

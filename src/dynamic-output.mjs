@@ -1,4 +1,4 @@
-
+import { replyBudget } from './reply-budget.mjs'
 function value(config, key) {
   const setting = config[key]
   return typeof setting?.get === 'function' ? setting.get() : setting
@@ -30,6 +30,8 @@ export async function dynamicOutputBody(body, preferences, contextSize, target, 
   // Title generation and compaction deliberately request their own small caps.
   // When profile metadata is available, only override the model default.
   if (configuredOutputLimit !== null && original !== undefined && original !== configuredOutputLimit) return body
+  const minimumReply = preferences.minimumReply == null ? null
+    : replyBudget(preferences.minimumReply, ceiling, original, payload.n_predict, configuredOutputLimit)
   if (!Number.isSafeInteger(contextSize) || contextSize <= 0) {
     log('dynamic output fallback: backend context is unavailable; keeping configured output limit')
     return body
@@ -44,8 +46,8 @@ export async function dynamicOutputBody(body, preferences, contextSize, target, 
   }
   signal?.throwIfAborted()
   const allowance = Math.min(ceiling, contextSize - promptTokens - reserve)
-  if (Number.isSafeInteger(preferences.minimumReply) && allowance < preferences.minimumReply) {
-    throw new Error(`context window exceeded: prompt ${promptTokens} plus reply budget ${preferences.minimumReply} and safety reserve ${reserve} exceeds ${contextSize} tokens`)
+  if (minimumReply !== null && allowance < minimumReply) {
+    throw new Error(`context window exceeded: prompt ${promptTokens} plus reply budget ${minimumReply} and safety reserve ${reserve} exceeds ${contextSize} tokens; compact before inference instead of shrinking the reply`)
   }
   if (allowance < 1) {
     throw new Error(`context window exceeded: prompt ${promptTokens} plus safety reserve ${reserve} leaves no output room in ${contextSize} tokens`)
