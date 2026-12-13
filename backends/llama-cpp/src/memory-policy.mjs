@@ -105,7 +105,11 @@ export function createMemoryPolicy(config={},dependencies={}){
     const drafts=settings.mtpDraftTokens??2
     if(!Number.isSafeInteger(drafts)||drafts<1||drafts>16)throw new Error('MTP draft tokens must be from 1 to 16')
     const identity=dependencies.estimate?{stamp:'fixture',manifest:{engineCommit:'fixture'}}:await fingerprint(settings.memoryEstimatorCommand,settings.memoryLibraryDirectory,modelPath)
-    const key=JSON.stringify([identity.stamp,profile,request.contextSize,drafts,request.config.disableCudaGraphs,request.config.commandEnv])
+    const reserveMiB=settings.gpuReserveMiB??0,overheadMiB=settings.gpuOverheadMiB??0
+    if (![reserveMiB, overheadMiB].every(integer)) throw new Error('Invalid GPU memory margin')
+    const guarded = request.config.acceleration === 'cuda' && profile.gpuLayers !== 0 && reserveMiB > 0
+    const key=JSON.stringify([identity.stamp,profile,request.contextSize,drafts,request.config.disableCudaGraphs,request.config.commandEnv,
+      ...(guarded ? [reserveMiB, overheadMiB] : [])])
     if(!cache.has(key)){
       const operation=tail.catch(()=>{}).then(async()=>{
         lifetime.signal.throwIfAborted()
@@ -116,15 +120,36 @@ export function createMemoryPolicy(config={},dependencies={}){
           if(request.config.disableCudaGraphs)env.GGML_CUDA_DISABLE_GRAPHS='1';else delete env.GGML_CUDA_DISABLE_GRAPHS
         }
         env={...env,...request.config.commandEnv,...profile.environment}
-        const result=dependencies.estimate?await dependencies.estimate({args,env,request,profile,drafts,signal:planningSignal}):JSON.parse((await execute(settings.memoryEstimatorCommand,args,{windowsHide:true,shell:false,env,timeout:settings.memoryTimeoutMs??30000,maxBuffer:1024*1024,signal:planningSignal})).stdout)
-        if(!dependencies.estimate&&result.engineCommit!==identity.manifest.engineCommit)throw new Error('Estimator report has the wrong engine identity')
-        return validateMemoryPlan(result,request.contextSize,{requireGpu:profile.gpuLayers!==0})
+        const estimate = async tokens => {
+          const params = [...args]
+          params[params.indexOf('--context') + 1] = String(tokens)
+          const result = dependencies.estimate
+            ? await dependencies.estimate({args:params,env,request,profile,drafts,signal:planningSignal})
+            : JSON.parse((await execute(settings.memoryEstimatorCommand,params,{windowsHide:true,shell:false,env,
+              timeout:settings.memoryTimeoutMs??30000,maxBuffer:1024*1024,signal:planningSignal})).stdout)
+          if(!dependencies.estimate&&result.engineCommit!==identity.manifest.engineCommit)throw new Error('Estimator report has the wrong engine identity')
+          return validateMemoryPlan(result,tokens,{requireGpu:profile.gpuLayers!==0})
+        }
+        const plan = await estimate(request.contextSize)
+        if (!guarded || plan.mtpAtSelectedContext.length !== 1) return { plan }
+        const mtp = plan.mtpAtSelectedContext[0]
+        // Use a second native baseline at the SAME context. Never guess savings
+        // by scaling cache bytes or by silently reducing the task's token limit.
+        let alternate
+        try {
+          alternate = plan.contextTokens === request.contextSize ? plan : await estimate(plan.contextTokens)
+        } catch (error) {
+          lifetime.signal.throwIfAborted()
+          log('Same-context baseline unavailable, keeping MTP: ' + error.message)
+        }
+        const plain = alternate?.baseline.length === 1 ? alternate.baseline[0] : undefined
+        return { plan, guard: { reserveMiB, overheadMiB, mtp, plain, usage: alternate?.usage.baseline } }
       })
       cache.set(key,operation);tail=operation
       if(cache.size>32)cache.delete(cache.keys().next().value)
       operation.catch(error=>{cache.delete(key);lastError=error.message})
     }
-    const plan=await cache.get(key)
+    const {plan,guard}=await cache.get(key)
     signal?.throwIfAborted();lastError=undefined
     const gpuWeights=plan.mtpAtFullContext.reduce((sum,row)=>sum+row.modelBytes,0)-plan.baseline.reduce((sum,row)=>sum+row.modelBytes,0)
     const launchKey='llama.cpp:mtp:'+drafts+':'+createHash('sha256').update(key).digest('hex')
@@ -132,7 +157,7 @@ export function createMemoryPolicy(config={},dependencies={}){
     reports.set(JSON.stringify([request.modelId,launchKey]),report)
     while(reports.size>32)reports.delete(reports.keys().next().value)
     log(`llama.cpp MTP calculation: model=${request.modelId||'(default)'} tensors=${plan.tensorBytes} extra_gpu=${plan.extraBytesAtFullContext} base_context=${request.contextSize} context=${plan.contextTokens}`)
-    return {contextSize:plan.contextTokens,configurationKey:'llama.cpp:spec:draft-mtp',launchKey,requireManagedLaunch:true,launch:{owner:'llama.cpp',mode:'draft-mtp',draftTokens:drafts}}
+    return {contextSize:plan.contextTokens,configurationKey:'llama.cpp:spec:draft-mtp',launchKey,requireManagedLaunch:true,launch:{owner:'llama.cpp',mode:'draft-mtp',draftTokens:drafts,...(guard?{guard:{...guard,key:launchKey}}:{})}}
   }
   return {prepare:async(...args)=>{try{return await prepare(...args)}catch(error){lastError=error.message;throw error}},state,dispose:()=>{lifetime.abort();cache.clear();reports.clear()}}
 }

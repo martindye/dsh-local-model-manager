@@ -99,3 +99,26 @@ test('spawn failure is reported promptly and does not wait the whole start timeo
   }
   await assert.rejects(f.manager.ensure(modelRequest(f.config, null)), /code -1/)
 })
+
+test('GPU choices are made only at launch, after the old server exits, and do not change context', async () => {
+  const f = fixture()
+  const prepared = []
+  f.manager.getBackend = async () => ({
+    async prepareLaunch(launch) {
+      prepared.push(f.launches.map(item=>item.command))
+      return { ...launch, mode:'none' }
+    },
+    launchEnvironment(config, env) { return { ...env, MODE:config.backendLaunch.mode } },
+  })
+  const request = modelRequest({ ...f.config, backendLaunch:{mode:'draft-mtp'} }, null)
+  await f.manager.ensure(request)
+  await f.manager.ensure(request)
+  assert.deepEqual(prepared,[[]])
+  assert.equal(f.launches[0].options.env.MODE,'none')
+  assert.equal(request.config.backendLaunch.mode,'draft-mtp')
+  assert.equal(f.manager.activeRequest.contextSize,225000)
+  await f.manager.ensure({...request, contextSize:128512})
+  assert.deepEqual(prepared,[[],['dummy-start','dummy-stop']])
+  assert.equal(f.manager.activeRequest.contextSize,128512)
+  assert.equal(f.launches.at(-1).options.env.MODE,'none')
+})

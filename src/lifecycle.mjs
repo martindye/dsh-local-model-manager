@@ -151,6 +151,18 @@ export class ModelLifecycle {
     } finally { if (this.pending === operation) this.pending = null }
   }
 
+  async launchManaged(request, driver, label) {
+    // Sample available resources once the old process has exited. The backend
+    // may change launch options only, never the capacity promised to DSH.
+    if (driver.prepareLaunch) {
+      const backendLaunch = await driver.prepareLaunch(request.config.backendLaunch, this.log)
+      request = { ...request, config: { ...request.config, backendLaunch } }
+    }
+    if (this.disposed) throw new Error('Model manager disposed before launch')
+    this.start(request, label)
+    return this.waitForReady(request, label)
+  }
+
   async ensureOnce(request) {
     const driver = await this.getBackend(request.config)
     this.launchEnvironment = driver.launchEnvironment
@@ -162,16 +174,14 @@ export class ModelLifecycle {
     }
     if (!probe.running) {
       this.log(`server not running â€” starting with -ContextSize ${request.contextSize}`)
-      this.start(request, 'cold start')
-      return this.waitForReady(request, 'cold start')
+      return this.launchManaged(request, driver, 'cold start')
     }
     if (!this.matches(probe, request)) {
       // Validate the replacement before stopping a healthy existing process.
       serverLaunch(request.config,request.contextSize,this.launchEnvironment?this.launchEnvironment(request.config,this.environment):this.environment,this.platform,request.modelId)
       this.log(`model/context mismatch: running n_ctx=${probe.nCtx}, requested ${request.contextSize} â€” restarting to match`)
       await this.stop(request)
-      this.start(request, 'resize/model restart')
-      return this.waitForReady(request, 'resize/model restart')
+      return this.launchManaged(request, driver, 'resize/model restart')
     }
     this.log(probe.nCtx == null ? `server running but n_ctx unknown â€” trusting it (requested ${request.contextSize})`
       : `server already matching (n_ctx=${probe.nCtx}, requested ${request.contextSize})`)

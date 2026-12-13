@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check available memory on a single NVIDIA GPU when the free memory target is enabled. If the target would be missed, use the smaller verified allocation without MTP at the same context size. Display live pressure without interrupting ongoing work.
+- Constrain image descriptions to a JSON schema and honour disabled thinking on registered checkpoints.
+
 With manager 0.7.5 in precise dynamic mode, limit reasoning on compatible llama.cpp templates to keep room for a final answer or tool call. Preserve explicit budgets and disabled thinking. Other manager versions continue to work without this feature.
 
 ## 0.3.0

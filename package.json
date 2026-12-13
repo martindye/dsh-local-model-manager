@@ -1,6 +1,6 @@
 {
   "name": "@martindye/dsh-local-model-manager",
-  "version": "0.7.5",
+  "version": "0.7.6",
   "description": "DSH model policies, description-gated image release and pluggable local backend management.",
   "type": "module",
   "main": "src/index.mjs",

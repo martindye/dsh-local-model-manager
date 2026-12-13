@@ -12,6 +12,12 @@ Colour-coded stacked bars and tables show only the confirmed running model and c
 
 Changes apply on the next managed model request. The manager uses the calculated capacity for prepared calls, catalogue, compaction and output budgeting. Disabling MTP restores configured context. Mode, draft count and sizing inputs are captured per request. Calculations are serialised and cached by model/shard metadata, installed libraries, launch settings and context. Missing, mismatched, unsupported or timed-out plans fail before replacing a healthy server; there is no guessed fallback.
 
+## Optional GPU headroom
+
+For a managed local CUDA server with 1 NVIDIA GPU, set a free memory target in MiB and an allowance for the vision projector, driver and other runtime allocations outside the estimator. A target of 0 disables this policy. Manager 0.7.6 or later checks free memory using nvidia-smi at launch, after a previous server has stopped. Usage by other applications already counts against free memory.
+
+If the predicted margin falls below the target, the backend can omit MTP for this launch using a second native measurement at exactly the same context size. It retains the configured MTP plan if telemetry or a smaller verified alternative is unavailable. This is a best effort target. The plugin reports a remaining shortfall and never closes another application. Live samples are taken on readiness checks at most once every 15 seconds. Pressure alone never changes a running server.
+
 ## Setup
 
 No model, compiler or executable is downloaded or installed automatically. Build the optional helper against the **exact** installed engine headers, libraries, commit and compiler ABI; see [native/README.md](native/README.md). Its sidecar fingerprints the helper and shared libraries and is checked before execution. Rebuild after engine changes.
@@ -29,5 +35,8 @@ From the unpublished 0.6 prototype, move enableMtp from the manager into this ba
 ## Changelog
 
 ### Unreleased
+
+- Check available memory on a single NVIDIA GPU when the free memory target is enabled. If the target would be missed, use the smaller verified allocation without MTP at the same context size. Display live pressure without interrupting ongoing work.
+- Constrain image descriptions to a JSON schema and honour disabled thinking on registered checkpoints.
 
 With manager 0.7.5 in precise dynamic mode, limit reasoning on compatible llama.cpp templates to keep room for a final answer or tool call. Preserve explicit budgets and disabled thinking. Other manager versions continue to work without this feature.

@@ -13,6 +13,8 @@ const modelProfile=Schema.object({...profile.dict,enableMtp:Schema.boolean()})
 export const Config=Schema.object({
   tokenCountCacheEntries:Schema.number().min(0).max(4096).step(1).default(128),
   enableMtp:Schema.boolean().default(false).volatile(),
+  gpuReserveMiB:Schema.number().min(0).max(1048576).step(1).default(0).volatile(),
+  gpuOverheadMiB:Schema.number().min(0).max(1048576).step(1).default(0).volatile(),
   mtpDraftTokens:Schema.number().min(1).max(16).step(1).default(2).volatile(),
   memoryEstimatorCommand:Schema.string().default('').volatile(),
   memoryLibraryDirectory:Schema.string().default('').volatile(),

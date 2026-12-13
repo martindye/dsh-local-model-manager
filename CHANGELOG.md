@@ -4,6 +4,10 @@ Release dates use YYYY-MM-DD and match npm publication dates. Earlier local deve
 
 ## Unreleased
 
+- Restrict registered image descriptions to the requested JSON format on supported backends. Keep the original image if validation or saving fails.
+- Apply the summary thinking setting to the final request without changing ordinary replies.
+- Allow a managed backend to check GPU memory immediately before launch while keeping the planned context size.
+
 - Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
 - Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.
 - Keep room for the answer or a tool call within ordinary replies on supporting backends. Existing reasoning controls take precedence.

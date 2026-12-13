@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { createHeadroomMonitor } from './gpu-headroom.mjs'
+import { prepareCheckpoint } from './checkpoint.mjs'
 import { probeServer } from './probe.mjs'
 import { countInputTokens } from './count.mjs'
 import { createPngCompatibility } from './png-compatibility.mjs'
@@ -15,6 +17,7 @@ export const descriptor = Object.freeze({ id: 'llama.cpp', label: 'llama.cpp', c
 export function createLlamaCppBackend(config = {},dependencies={}) {
   const backendConfig=config
   const memoryPolicy=createMemoryPolicy(config,dependencies)
+  const headroom = createHeadroomMonitor(dependencies)
   const counts=new Map();let identity
   const cacheLimit=config.tokenCountCacheEntries ?? 128
   const updateIdentity=props=>{
@@ -25,9 +28,14 @@ export function createLlamaCppBackend(config = {},dependencies={}) {
   const png = createPngCompatibility()
   const driver = {
     ...descriptor, protocolVersion: 1,
+    prepareCheckpoint,
     prepareModelRequest:memoryPolicy.prepare,
-    state:memoryPolicy.state,
-    dispose:memoryPolicy.dispose,
+    prepareLaunch: headroom.prepareLaunch,
+    state() {
+      const state = memoryPolicy.state()
+      return { ...state, plans: state.plans.map(headroom.report) }
+    },
+    dispose() { headroom.dispose(); memoryPolicy.dispose() },
     // llama.cpp closes the thinking block at this limit when the template
     // supports it. Caller-specified reasoning controls always take precedence.
     setReasoningBudget(payload, tokens) {
@@ -40,6 +48,7 @@ export function createLlamaCppBackend(config = {},dependencies={}) {
     },
     async probe(config) {
       const result=await probeServer(config,updateIdentity)
+      if (result.running) headroom.observe(config)
       if(!result.running){counts.clear();identity=undefined}
       return result
     },
@@ -67,6 +76,7 @@ export function createLlamaCppBackend(config = {},dependencies={}) {
       if(launch?.owner==='llama.cpp'&&launch.mode!=='passthrough'){
         env.LLAMA_ARG_SPEC_TYPE=launch.mode
         if(launch.mode==='draft-mtp')env.LLAMA_ARG_SPEC_DRAFT_N_MAX=String(launch.draftTokens)
+        else delete env.LLAMA_ARG_SPEC_DRAFT_N_MAX
       }
       if (config.acceleration === 'cuda') {
         if (disabled) env.GGML_CUDA_DISABLE_GRAPHS = '1'

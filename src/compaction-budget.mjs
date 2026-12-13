@@ -28,7 +28,8 @@ export function createCompactionBudgetRegistry() {
     register(options, contextWindow) {
       const id = key(options.model, options.maxTokens, options.messages)
       if (!id) return null
-      const entry = { contextWindow, maxTokens: options.maxTokens }
+      const entry = { contextWindow, maxTokens: options.maxTokens,
+        ...(options.reasoningEffort === 'off' ? { withoutThinking: true } : {}) }
       const entries = active.get(id) ?? new Set()
       entries.add(entry); active.set(id, entries)
       return () => { entries.delete(entry); if (!entries.size) active.delete(id) }
@@ -36,7 +37,10 @@ export function createCompactionBudgetRegistry() {
     protect(options, contextWindow) {
       const id=key(options.model,options.maxTokens,options.messages,true)
       if(!id)return null
-      const entry={kind:'image-description',contextWindow,maxTokens:options.maxTokens}
+      const content = options.messages.at(-1).content
+      const imageCount = Array.isArray(content) ? content.filter(block => block.type === 'image').length : 0
+      const entry = { kind: 'image-description', contextWindow, maxTokens: options.maxTokens,
+        imageCount, withoutThinking: options.reasoningEffort === 'off' }
       const entries=active.get(id)??new Set();entries.add(entry);active.set(id,entries)
       return ()=>{entries.delete(entry);if(!entries.size)active.delete(id)}
     },

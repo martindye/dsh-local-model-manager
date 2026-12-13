@@ -4,7 +4,7 @@ Engine-specific context planning belongs to backend plugins. The manager keeps p
 
 Public npm package: **@martindye/dsh-local-model-manager**. For llama.cpp, also install **@martindye/dsh-model-backend-llama-cpp** through DSH’s plugin manager. See [npm installation and release notes](docs/npm-release.md).
 
-Version 0.7.5 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
+Version 0.7.6 provides generic DSH model policies and configurable local-server orchestration. Install a separate backend plugin for engine-specific capabilities. The built-in external mode fronts an already managed OpenAI-compatible server. The separately published `@martindye/dsh-model-backend-llama-cpp` supplies native llama.cpp readiness, context, token counting, image compatibility and CUDA graph controls. No DSH core or model-source patches are required.
 
 ## Setup and launch configuration
 
@@ -59,6 +59,10 @@ The pressure gate also discovers preset-isolated compaction services through the
 Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
 
 ### Unreleased
+
+- Restrict registered image descriptions to the requested JSON format on supported backends. Keep the original image if validation or saving fails.
+- Apply the summary thinking setting to the final request without changing ordinary replies.
+- Allow a managed backend to check GPU memory immediately before launch while keeping the planned context size.
 
 - Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
 - Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.

@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const sum=row=>categories.reduce((value,[key])=>value+(row?.[key]??0),0)
     const empty=id=>Object.fromEntries([['id',id],...categories.map(([key])=>[key,0])])
     function MemoryPlan({plan}){
-      const scenarios=[['selected','Running configuration, MTP on',plan.contextTokens]]
+      const scenarios=[['selected',plan.headroom?.mode==='none' ? 'Running configuration, MTP off for GPU headroom' : 'Running configuration, MTP on',plan.contextTokens]]
       const devices=[...new Set(scenarios.flatMap(([key])=>(plan.usage?.[key]??[]).map(row=>row.id)))]
       const charts=devices.map(id=>{
         const rows=scenarios.map(([key,label,tokens])=>({key,label,tokens,usage:plan.usage[key].find(row=>row.id===id)??empty(id)}))
@@ -47,6 +47,9 @@ window.__ModuleLoader__.load({
           h('div',null,h('span',null,'Context limit'),h('strong',null,plan.contextTokens.toLocaleString())),
           h('div',null,h('span',null,'Extra MTP tensors'),h('strong',null,bytes(plan.tensorBytes)),h('small',null,(plan.tensorBytes/1048576).toFixed(1)+' MiB · '+plan.tensorBytes.toLocaleString()+' bytes')),
           h('div',null,h('span',null,'Estimated GPU allocation'),h('strong',null,bytes((plan.usage?.selected??[]).reduce((total,row)=>total+sum(row),0))),h('small',null,'Weights, caches, rollback and compute'))),
+        plan.headroom && h('p',{className:'lcpp-help'},'Free memory target '+plan.headroom.reserveMiB+' MiB. Estimated after launch '+plan.headroom.projectedMiB+' MiB. '+
+          (plan.headroom.live ? 'Last sample '+plan.headroom.live.freeMiB+' MiB free.' : 'Waiting for a live sample.')),
+        plan.headroom?.live?.low && h('p',{role:'status'},'Free GPU memory is below target. The running request will continue unchanged.'),
         charts.length?charts:h('p',{className:'lcpp-help'},'This configuration has no GPU allocation; the context is retained.'))
     }
     function Options({form,t}){
@@ -67,6 +70,13 @@ window.__ModuleLoader__.load({
       }))
       return h('section',{className:'lcpp-options','aria-label':t('title')},h('style',null,styles),h('h3',null,t('title')),
         h('div',{className:'lcpp-setting'},h('label',{className:'lcpp-toggle'},h('input',{name:'enableMtp',type:'checkbox',checked:state.value.enableMtp===true,disabled,onChange:event=>save('enableMtp',event.target.checked)}),h('span',null,t('enableMtp'))),h('p',{className:'lcpp-help'},t('detail')),h('p',{className:'lcpp-help'},t('applies'))),
+        ...[['gpuReserveMiB','Free GPU memory target (MiB, 0 disables)'],['gpuOverheadMiB','Vision and runtime overhead (MiB)']].map(([field,label]) =>
+          h('label',{className:'lcpp-field',key:field},label,h('input',{name:field,type:'number',min:0,max:1048576,step:1,disabled,defaultValue:state.value[field]??0,
+            onBlur:async event=>{const node=event.currentTarget,value=Number(node.value)
+              if(Number.isSafeInteger(value)&&value>=0&&value<=1048576&&node.value.trim())await save(field,value)
+              else setNotice('invalid')
+              node.value=String(form.getSnapshot().value[field]??0)}}))),
+        h('p',{className:'lcpp-help'},'Single NVIDIA GPU, managed MTP only. At launch the backend can omit draft prediction to keep space for other apps at the same context size. This is a target, not an exclusive allocation. Live samples never interrupt a request.'),
         h('h4',null,t('estimates')),
         report?.error&&state.value.enableMtp===true&&h('p',{role:'alert'},report.error),
         report?.plans?.length?report.plans.map(plan=>h(MemoryPlan,{key:plan.modelId+':'+plan.baseContextTokens,plan})):h('p',{className:'lcpp-help'},t('pending')),
