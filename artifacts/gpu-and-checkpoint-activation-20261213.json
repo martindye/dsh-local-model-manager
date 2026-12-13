@@ -1,0 +1,142 @@
+{
+  "date": "2026-12-13",
+  "deployment": "Local DSH activation",
+  "manager": {
+    "version": "0.7.6",
+    "commit": "4ce1f3e"
+  },
+  "backend": {
+    "name": "llama.cpp",
+    "version": "0.3.2"
+  },
+  "dial": {
+    "version": "1.0.4",
+    "commit": "50f42df"
+  },
+  "tests": {
+    "offlineManager": {
+      "passed": 156,
+      "failed": 0,
+      "skipped": 1
+    },
+    "dial": {
+      "passed": 3,
+      "failed": 0
+    },
+    "liveChecks": [
+      "Registered single image produced valid JSON with no reasoning",
+      "Registered summary returned text with no reasoning",
+      "Model Dial reported active generation after resume"
+    ]
+  },
+  "observedBefore": {
+    "afterStep": 73,
+    "promptTokens": 101819,
+    "thresholdTokens": 100320,
+    "contextTokens": 128512,
+    "replyTokens": 20000,
+    "reserveTokens": 8192,
+    "summaryInputTokens": 61246,
+    "summaryOutputCap": 12851,
+    "logSample": {
+      "summaryTask": 312234,
+      "firstPercent": 37,
+      "lastPercent": 46,
+      "otherRequestCancellations": 54,
+      "summaryCancellations": 0
+    },
+    "pause": "Paused the goal after the log sample. Preserved 4 completed image offloads."
+  },
+  "benchmark": {
+    "promptTokens": 2076,
+    "cached": 0,
+    "contextTokens": 128512,
+    "completionTokens": 2,
+    "runs": [
+      {
+        "mtp": true,
+        "narration": true,
+        "seconds": 56.47,
+        "promptTokensPerSecond": 37.06,
+        "beforeMiB": 1196,
+        "afterMiB": 1227
+      },
+      {
+        "mtp": true,
+        "narration": false,
+        "seconds": 1.45,
+        "promptTokensPerSecond": 1457.18,
+        "beforeMiB": 4475,
+        "afterMiB": 2484
+      },
+      {
+        "mtp": true,
+        "narration": true,
+        "seconds": 49.39,
+        "promptTokensPerSecond": 42.07,
+        "beforeMiB": 738,
+        "afterMiB": 820
+      },
+      {
+        "mtp": false,
+        "narration": true,
+        "seconds": 1.28,
+        "promptTokensPerSecond": 1672.47,
+        "beforeMiB": 2422,
+        "afterMiB": 2277
+      }
+    ],
+    "scope": "The first 3 runs used the same model server. The fourth used the new launch policy. These measurements do not establish a driver-level cause."
+  },
+  "launch": {
+    "targetMiB": 2048,
+    "overheadMiB": 2560,
+    "freeMiB": 27407,
+    "projectedWithMtpMiB": 190,
+    "projectedWithoutMtpMiB": 1488,
+    "mtpEnabled": false,
+    "contextTokens": 128512
+  },
+  "resumed": {
+    "firstPromptTokens": 92344,
+    "firstPromptSeconds": 58.824,
+    "firstPromptTokensPerSecond": 1569.83,
+    "firstReplyAllowance": 27976,
+    "completedSteps": 4,
+    "compactionsStarted": 1,
+    "compactionsEnded": 1,
+    "imageOffloadEvents": 6,
+    "pressure": {
+      "afterStep": 4,
+      "promptTokens": 102102,
+      "triggerTokens": 100320
+    },
+    "imageReleaseDelayMs": [
+      1,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    "summary": {
+      "inputTokens": 57749,
+      "outputTokens": 4079,
+      "elapsedSecondsIncludingImageWork": 154.349,
+      "dialPrefillFractions": [
+        0.68,
+        0.78
+      ],
+      "dialGeneratedTokensSample": 263,
+      "thinking": false
+    },
+    "firstPromptAfterCompaction": 53543,
+    "firstReplyAllowanceAfterCompaction": 65536,
+    "cancellationsThroughCompaction": 0,
+    "nonConsecutiveWarningsThroughCompaction": 0,
+    "summaryPromptSeconds": 27.588,
+    "summaryPromptTokensPerSecond": 2093.29,
+    "summaryGenerationSeconds": 94.27,
+    "summaryTruncated": false
+  }
+}
