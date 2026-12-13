@@ -1,19 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 — 2026-12-13
 
-- Check available memory on a single NVIDIA GPU when the free memory target is enabled. If the target would be missed, use the smaller verified allocation without MTP at the same context size. Display live pressure without interrupting ongoing work.
-- Constrain image descriptions to a JSON schema and honour disabled thinking on registered checkpoints.
+- With manager 0.7.6, optionally check free memory at launch on a single NVIDIA GPU. If the target would be missed, use the smaller verified allocation without multi-token prediction at the same context size. Show memory pressure without interrupting a running model.
+- Require image descriptions to follow a JSON schema and apply the thinking setting to registered checkpoints.
+- In precise dynamic mode, reserve room for the final answer or tool call on compatible llama.cpp templates. Respect explicit budgets and disabled thinking.
 
-With manager 0.7.5 in precise dynamic mode, limit reasoning on compatible llama.cpp templates to keep room for a final answer or tool call. Preserve explicit budgets and disabled thinking. Other manager versions continue to work without this feature.
+## 0.3.0 — 2026-11-16
 
-## 0.3.0
+First public npm release under @martindye. Adds embedded multi-token prediction controls, native memory estimates and a colour-coded memory breakdown. Requires a matching helper for sizing.
 
-Own embedded-MTP controls, native calculated reservation, version-matched helper and colour-coded memory breakdown. Fail safely when sizing is unsupported; no percentage fallback.
+## Development history
 
+### 0.1.0 — 2026-11-07 (unpublished)
 
-## 0.1.0 — 2026-11-07
-
-Initial standalone llama.cpp readiness, native token counting/cache, PNG compatibility and CUDA launch capabilities.
-
-First public npm release under @martindye. Requires a compatible DSH build; tested structurally with DSH 0.1.7-rc.2 at revision 477b4f4205 and Node 24.19.0. Real-model quality and performance remain workload-dependent.
+Initial standalone llama.cpp readiness, native token counting and caching, PNG compatibility and CUDA launch support.

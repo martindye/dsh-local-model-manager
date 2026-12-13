@@ -1,17 +1,12 @@
 # Changelog
 
-Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
+## 0.7.6 — 2026-12-13
 
-## Unreleased
-
-- Restrict registered image descriptions to the requested JSON format on supported backends. Keep the original image if validation or saving fails.
-- Apply the summary thinking setting to the final request without changing ordinary replies.
-- Allow a managed backend to check GPU memory immediately before launch while keeping the planned context size.
-
-- Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
-- Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.
-- Keep room for the answer or a tool call within ordinary replies on supporting backends. Existing reasoning controls take precedence.
-- Test both December 12 cutoffs, including streaming errors, automatic compaction, a single retry, explicit ceilings and independent auxiliary budgets.
+- Reserve the configured reply budget before each step and check it again against the actual prompt. If space runs short, request compaction before generating the reply.
+- Keep room for an answer or a tool call when the backend supports a reasoning budget. Respect explicit limits.
+- Require structured image descriptions on supported backends. Keep each image until its description has been validated and saved.
+- Apply the summary thinking setting to the outgoing request without changing ordinary replies.
+- Let managed backends check GPU memory at launch while preserving the planned context size.
 
 ## 0.7.4 — 2026-11-30
 

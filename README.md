@@ -32,7 +32,7 @@ Descriptions are a lossy substitute for visual data, and description generation 
 
 **Calculate pressure from the useful reply budget** defaults OFF and requires dynamic output. The reply reservation is the larger of the minimum reply setting and the current request's saved output allowance (falling back to the resolved model default), bounded by the explicit maximum output ceiling. The trigger is the live context minus the larger of (a) that reply reservation plus one safety reserve, or (b) the enabled 10% summary ceiling. With context 128,512, a saved reply allowance of 20,000, minimum 4,096 and reserve 8,192, the trigger is 100,320 tokens (78.06%). Planning for 90% with only a 4,096-token reply floor could leave too little room for the model's configured reasoning and answer.
 
-With llama.cpp backend 0.3.1 and a compatible thinking template, precise dynamic mode also limits reasoning within each ordinary reply. The answer allowance is the smaller of the minimum reply setting and 25% of the actual output allowance. At 20,000 tokens this leaves about 4,096 for the answer or a tool call, including any closing tokens. This uses the same output space and never brings compaction forward. An explicit reasoning budget or disabled thinking takes precedence.
+With llama.cpp backend 0.3.2 and a compatible thinking template, precise dynamic mode also limits reasoning within each ordinary reply. The answer allowance is the smaller of the minimum reply setting and 25% of the actual output allowance. At 20,000 tokens this leaves about 4,096 for the answer or a tool call, including any closing tokens. This uses the same output space and never brings compaction forward. An explicit reasoning budget or disabled thinking takes precedence.
 
 The pre-step gate uses DSH's calibrated meter, including backend image pricing. The final native count requires the same reply allowance to fit before inference; insufficient space enters the normal compaction-and-retry path. Explicit image-description, summary and title budgets remain independent. The selected output ceiling can still limit a sufficiently long response. Manual compaction and core retention/stability checks remain in charge.
 
@@ -56,18 +56,13 @@ The pressure gate also discovers preset-isolated compaction services through the
 
 ## Changelog
 
-Release dates use YYYY-MM-DD and match npm publication dates. Earlier local development is listed separately.
+### 0.7.6 — 2026-12-13
 
-### Unreleased
-
-- Restrict registered image descriptions to the requested JSON format on supported backends. Keep the original image if validation or saving fails.
-- Apply the summary thinking setting to the final request without changing ordinary replies.
-- Allow a managed backend to check GPU memory immediately before launch while keeping the planned context size.
-
-- Preserve the configured model or request reply allowance in precise compaction mode, bounded by an explicit output ceiling. The minimum reply setting is a floor rather than permission to shrink a longer reply.
-- Share that reservation between pre-step compaction planning and the final native-count admission check, preventing generation with an unexpectedly reduced reasoning budget.
-- Keep room for the answer or a tool call within ordinary replies on supporting backends. Existing reasoning controls take precedence.
-- Test both December 12 cutoffs, including streaming errors, automatic compaction, a single retry, explicit ceilings and independent auxiliary budgets.
+- Reserve the configured reply budget before each step and check it again against the actual prompt. If space runs short, request compaction before generating the reply.
+- Keep room for an answer or a tool call when the backend supports a reasoning budget. Respect explicit limits.
+- Require structured image descriptions on supported backends. Keep each image until its description has been validated and saved.
+- Apply the summary thinking setting to the outgoing request without changing ordinary replies.
+- Let managed backends check GPU memory at launch while preserving the planned context size.
 
 ### 0.7.4 — 2026-11-30
 
